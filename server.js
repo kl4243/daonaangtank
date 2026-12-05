@@ -389,7 +389,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/status') {
         sendJSON(res, 200, {
             ok: true, online: true, onlinePlayers: totalOnline(),
-            rooms: rooms.size, protocol: 'v1.0',
+            rooms: rooms.size, protocol: 'v1.0', build: '2026-12-05-frame-buffer',
             roomList: [...rooms.values()].map(r => ({ room: r.code, mode: r.mode, players: r.players.length, started: r.started }))
         });
         return;
