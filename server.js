@@ -345,7 +345,34 @@ function handleUpgrade(req, socket) {
         'Connection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n'
     );
     wsSend(socket, { t: 'welcome', msg: '动荡坦克线上版本 v1.0 联机服务器', online: totalOnline() });
-    socket.on('data', chunk => handleWsFrame(socket, chunk));
+    // ★ 修复：TCP 数据块不等于一个完整 WebSocket 帧。
+    //   大快照（5KB+）会被拆成多个 data 事件，旧写法 JSON.parse 失败后静默丢弃，
+    //   导致房主的 snapshot 永远送不到访客（访客画面不动）。这里做按帧缓冲拼包。
+    socket._wsBuf = Buffer.alloc(0);
+    socket.on('data', chunk => {
+        socket._wsBuf = socket._wsBuf.length ? Buffer.concat([socket._wsBuf, chunk]) : chunk;
+        if (socket._wsBuf.length > 8 * 1024 * 1024) { try { socket.destroy(); } catch (e) {} return; }
+        while (!socket.destroyed) {
+            const buf = socket._wsBuf;
+            if (buf.length < 2) return;
+            const opcode = buf[0] & 0x0f;
+            let len = buf[1] & 0x7f, offset = 2;
+            if (len === 126) {
+                if (buf.length < 4) return;
+                len = buf.readUInt16BE(2); offset = 4;
+            } else if (len === 127) {
+                if (buf.length < 10) return;
+                len = Number(buf.readBigUInt64BE(2)); offset = 10;
+            }
+            const masked = (buf[1] & 0x80) !== 0;
+            const total = offset + (masked ? 4 : 0) + len;
+            if (buf.length < total) return;   // 帧未收全，等下一个 data
+            const frame = buf.slice(0, total);
+            socket._wsBuf = buf.slice(total);
+            handleWsFrame(socket, frame);
+            if (socket.destroyed) return;
+        }
+    });
     socket.on('close', () => leaveRoom(socket));
     socket.on('error', () => leaveRoom(socket));
 }
