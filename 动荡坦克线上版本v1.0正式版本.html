@@ -9471,6 +9471,11 @@ function netShowGameOver(m) {
         }
     }
     gameOverScreen.classList.remove('hidden');
+    // ★ 访客端也要渲染战绩表（此前只有房主端有，访客弹窗缺一块）
+    if (typeof renderResultTable === 'function') {
+        const winTanks = (m.winners || []).map(s => [player1,player2,player3,player4][s-1]).filter(Boolean);
+        renderResultTable(new Set(winTanks));
+    }
 }
 
 // ---------- 主机广播钩子 ----------
