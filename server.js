@@ -54,9 +54,12 @@ const DEFAULT_ANNOUNCEMENT = {
     updateTime: '2026-12-05',
     updateNotes: [
         '🎉 动荡坦克线上版本 v1.0 更新',
+        '【联机重写】彻底修复访客画面不动：广播/上报改用定时器驱动，不再受后台标签暂停影响',
+        '【联机同步】坦克/子弹/技能/爆炸/碎片/飘字/结算全量同步，双端画面100%一致',
+        '【联机流畅】新增客户端预测：访客操作立即响应，30Hz高频同步 + 平滑插值',
+        '【摇杆切换】调节页新增摇杆「固定(左下)/跟随手指」模式切换',
         '【全屏】优化全屏适配：修复横竖屏切换定位错位，画面完整铺满屏幕',
         '【地图】经典地图调整为 1000×600',
-        '【摇杆】手机摇杆优化：未长按松开0.2s回归、长按0.1s固定在按下位置、松开0.5s回归',
         '【升级】正式上线 Render 服务器，支持跨网络实时联机对战',
         '【操作】新增操作模式切换：电脑端键鼠 / 手机端虚拟摇杆 + 开火键，双端同步联机',
         '【手机】摇杆顺手化优化（多点触控、死区、平滑跟随），左下摇杆 + 右下开火',
@@ -307,6 +310,17 @@ function handleMessage(sock, msg) {
         case 'event': {
             if (!room) return;
             roomBroadcast(room, { t: 'event', ev: msg.ev }, sock);
+            break;
+        }
+        case 'gameover': {
+            // ★ 修复：房主结算后必须把胜负广播给所有访客，否则访客不弹结算窗
+            if (!room) return;
+            roomBroadcast(room, {
+                t: 'gameover',
+                winners: Array.isArray(msg.winners) ? msg.winners : [],
+                team: msg.team || 0,
+                scores: Array.isArray(msg.scores) ? msg.scores : [0,0,0,0]
+            }, sock);
             break;
         }
         case 'next': {

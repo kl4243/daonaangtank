@@ -1418,6 +1418,16 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                         </div>
                         <p class="detail-hint">电脑端：玩家1 WASD+空格 / 玩家2 方向键+小键盘0；手机端：左下角虚拟摇杆移动 + 右下角开火键。双端操作均可同步至联机对战</p>
                     </div>
+                    <div class="config-block" id="joystickModeBlock">
+                        <div class="config-block-head"><span>🕹️</span> 摇杆操作方式
+                            <span class="cb-actions"><span class="fs-state" id="joystickModeState">跟随手指</span></span>
+                        </div>
+                        <div class="option-group" id="joystickModeGroup">
+                            <button data-value="0" class="active">不固定（跟随手指）</button>
+                            <button data-value="1">固定（左下原位）</button>
+                        </div>
+                        <p class="detail-hint">不固定：手指按在哪摇杆就出现在哪，长按0.1s固定、松开0.2~0.5s自动回归；固定：摇杆始终在左下角原位，手指在摇杆上滑动控制方向</p>
+                    </div>
                     <div class="config-block">
                         <div class="config-block-head"><span>⛶</span> 局内全屏
                             <span class="cb-actions"><span class="fs-state" id="fullscreenState">窗口模式</span></span>
@@ -1714,9 +1724,12 @@ const LOCAL_VERSION_DATA = {
     updateTime: '2026-12-05',
     updateNotes: [
         '🎉 动荡坦克线上版本 v1.0 更新',
+        '【联机重写】彻底修复访客画面不动：广播/上报改用定时器驱动，不再受后台标签暂停影响',
+        '【联机同步】坦克/子弹/技能/爆炸/碎片/飘字/结算全量同步，双端画面100%一致',
+        '【联机流畅】新增客户端预测：访客操作立即响应，30Hz高频同步 + 平滑插值',
+        '【摇杆切换】调节页新增摇杆「固定(左下)/跟随手指」模式切换',
         '【全屏】优化全屏适配：修复横竖屏切换定位错位，画面完整铺满屏幕',
         '【地图】经典地图调整为 1000×600',
-        '【摇杆】手机摇杆优化：未长按松开0.2s回归、长按0.1s固定在按下位置、松开0.5s回归',
         '【升级】正式上线 Render 服务器，支持跨网络实时联机对战',
         '【操作】新增操作模式切换：电脑端键鼠 / 手机端虚拟摇杆 + 开火键，双端同步联机',
         '【手机】手机端摇杆顺手化优化（多点触控、死区、平滑跟随），左下摇杆 + 右下开火',
@@ -1771,6 +1784,7 @@ const DEFAULT_SETTINGS = {
     controlMode: _DEFAULT_CONTROL,   // ★ v1.0：pc / mobile
     inGameFullscreen: false,         // ★ v1.0：局内自动全屏
     landscapeOnMobile: true,         // ★ v1.0：手机端局内横屏
+    joystickFixed: false,            // ★ 摇杆模式：false=不固定(跟随手指) / true=固定(左下原位)
     skillWeights: {
         1:100, 2:100, 3:100, 4:100, 5:100, 9:100, 10:100,
         11:100, 12:100, 13:100, 14:100, 15:100, 16:100, 17:100, 18:100, 19:100,
@@ -1782,6 +1796,7 @@ const SETTINGS = {
     controlMode: _DEFAULT_CONTROL,
     inGameFullscreen: false,
     landscapeOnMobile: true,
+    joystickFixed: false,
     skillWeights: Object.assign({}, DEFAULT_SETTINGS.skillWeights)
 };
 
@@ -2057,6 +2072,7 @@ bindOptionGroup('skillCountGroup', 'skillCount', v => parseInt(v));
 bindOptionGroup('controlModeGroup', 'controlMode', v => v);
 bindOptionGroup('ingameFullscreenGroup', 'inGameFullscreen', v => parseInt(v));
 bindOptionGroup('landscapeGroup', 'landscapeOnMobile', v => parseInt(v));
+bindOptionGroup('joystickModeGroup', 'joystickFixed', v => !!parseInt(v));
 (function bindControlModeUI() {
     const g = document.getElementById('controlModeGroup');
     if (g) g.addEventListener('click', e => {
@@ -2069,8 +2085,20 @@ bindOptionGroup('landscapeGroup', 'landscapeOnMobile', v => parseInt(v));
     setActiveBtn('controlModeGroup', SETTINGS.controlMode);
     setActiveBtn('ingameFullscreenGroup', SETTINGS.inGameFullscreen ? 1 : 0);
     setActiveBtn('landscapeGroup', SETTINGS.landscapeOnMobile ? 1 : 0);
+    setActiveBtn('joystickModeGroup', SETTINGS.joystickFixed ? 1 : 0);
     const cs = document.getElementById('controlModeState');
     if (cs) cs.textContent = SETTINGS.controlMode === 'mobile' ? '手机摇杆(自动)' : '电脑键鼠(自动)';
+    // 摇杆固定/不固定切换：更新文字 + 立即重采样基准
+    const jg = document.getElementById('joystickModeGroup');
+    if (jg) jg.addEventListener('click', () => {
+        setTimeout(() => {
+            const js = document.getElementById('joystickModeState');
+            if (js) js.textContent = SETTINGS.joystickFixed ? '固定(左下)' : '跟随手指';
+            if (typeof window.__recalcJoystick === 'function') window.__recalcJoystick();
+        }, 30);
+    });
+    const js0 = document.getElementById('joystickModeState');
+    if (js0) js0.textContent = SETTINGS.joystickFixed ? '固定(左下)' : '跟随手指';
 })();
 
 (function buildSkillSliders() {
@@ -5530,28 +5558,28 @@ class Tank {
         // ★ v1.0：判断本机手机端操控的坦克（本地模式=玩家1；联机=本机座位）
         const isMobileLocal = (typeof SETTINGS !== 'undefined' && SETTINGS.controlMode === 'mobile')
             && (typeof isMobileControlledTank === 'function') && isMobileControlledTank(this);
-        if (this.isMouse && !isMobileLocal) this.handleMouseControl(dt);
-        else if (this.isAI && !isMobileLocal) {
-            if (!this.ai) this.ai = new AIController(this);
-            this.ai.update(dt, allTanks, powerUps);
+        // ★ 联机修复：优先级 netInput(联机远程座位) > 本机手机摇杆 > AI > isMouse > 键盘。
+        //   原逻辑中 isMouse(player3) 优先于 netInput，导致联机里 visitor 座位3坦克永远不动。
+        const ni = this.netInput;
+        if (ni) {
+            // 联机远程真人座位：使用网络输入驱动
+            this.input.up = !!ni.up; this.input.down = !!ni.down;
+            this.input.left = !!ni.left; this.input.right = !!ni.right;
+            this.input.fire = !!ni.fire;
+            if (typeof ni.angle === 'number') this.angle = ni.angle;
         } else if (isMobileLocal) {
             this.handleMobileControl(dt);
+        } else if (this.isAI) {
+            if (!this.ai) this.ai = new AIController(this);
+            this.ai.update(dt, allTanks, powerUps);
+        } else if (this.isMouse) {
+            this.handleMouseControl(dt);
         } else {
-            // ★ v23 联机：远程座位使用网络输入（netInput），本地座位使用键盘
-            const ni = this.netInput;
-            if (ni) {
-                this.input.up = !!ni.up; this.input.down = !!ni.down;
-                this.input.left = !!ni.left; this.input.right = !!ni.right;
-                this.input.fire = !!ni.fire;
-                // 主机端视角：远程玩家用角度直接转向（比左右键更精确）
-                if (typeof ni.angle === 'number' && !this.isMouse) this.angle = ni.angle;
-            } else {
-                this.input.up = keys[this.controls.up];
-                this.input.down = keys[this.controls.down];
-                this.input.left = keys[this.controls.left];
-                this.input.right = keys[this.controls.right];
-                this.input.fire = keys[this.controls.fire];
-            }
+            this.input.up = keys[this.controls.up];
+            this.input.down = keys[this.controls.down];
+            this.input.left = keys[this.controls.left];
+            this.input.right = keys[this.controls.right];
+            this.input.fire = keys[this.controls.fire];
         }
         // ★ v20 技能28：浮游炮 —— 5 秒计时 / 首次开火激活 / 按键接管
         if (this.hasFloatCannon || this.floatCannonActive) {
@@ -8970,7 +8998,10 @@ function netOnMessage(m) {
             }
             break;
         case 'snapshot':
-            if (NET.role === 'client') NET.lastSnapshot = m.state;
+            if (NET.role === 'client') {
+                NET.lastSnapshot = m.state;
+                NET._snapDirty = true;   // ★ 仅在收到新快照时才重建渲染对象，降低 GC 卡顿
+            }
             break;
         case 'event':
             if (NET.role === 'client') netApplyEvent(m.ev);
@@ -9138,7 +9169,9 @@ function netLocalStart() {
     // 客户端不运行本地逻辑，主机正常运行
     if (NET.role === 'client') {
         NET.lastSnapshot = null;
+        NET._snapDirty = false;
         NET.lastRenderTime = performance.now();
+        [player1,player2,player3,player4].forEach(t => { if (t) { t._netInit = false; t._netTX = undefined; t._netTY = undefined; } });
     }
     gameRunning = true;
     lastTime = performance.now();
@@ -9165,67 +9198,155 @@ function serializeTank(t) {
     for (const k of keys) if (t[k] !== undefined) o[k] = t[k];
     return o;
 }
+// ★ 联机镜像：需要同步的所有动态对象数组 -> 对应构造类名
+const NET_SYNC_ARRAYS = {
+    bullets:'Bullet', lasers:'Laser', mines:'Mine', iceBoxes:'IceBox',
+    devourBullets:'DevourBullet', blackHoles:'BlackHole', hookProjectiles:'HookProjectile',
+    linkProjectiles:'LinkProjectile', poisonFields:'PoisonField', emFields:'EMField',
+    teleportBeacons:'TeleportBeacon', dragonWaves:'DragonWave',
+    dragonBloodLasers:'DragonBloodLaser', dragonBloodBigLasers:'DragonBloodBigLaser',
+    heavyLasers:'HeavyLaser', floatCannons:'FloatCannon', floatCannonBeams:'FloatCannonBeam',
+    shockwaves:'Shockwave', flashes:'Flash', floatingTexts:'FloatingText',
+    fireRings:'FireRing', debris:'Debris', explosionParticles:'ExplosionParticle',
+    particles:'Particle'
+};
+// 引用型/函数型字段不序列化（避免循环引用与体积爆炸）
+const NET_SKIP_KEYS = { owner:1, target:1, victim:1, ai:1, netInput:1, forcedTarget:1,
+    linkVictim:1, hookedTank:1, controller:1, parent:1, source:1, _netTX:1, _netTY:1 };
+function serializeEntity(o) {
+    if (!o || typeof o !== 'object') return o;
+    const out = {};
+    for (const k in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+        if (NET_SKIP_KEYS[k] || k.charAt(0) === '_') continue;
+        const v = o[k];
+        if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+            if (typeof v === 'number' && !isFinite(v)) continue;
+            out[k] = v;
+        } else if (Array.isArray(v)) {
+            // 支持一层/两层 primitive 数组（trail=[[x,y]...], tri=[{x,y}...]）
+            out[k] = v.map(item => {
+                if (item && typeof item === 'object' && !Array.isArray(item)) {
+                    const sub = {};
+                    for (const sk in item) {
+                        const sv = item[sk];
+                        if (typeof sv === 'number' || typeof sv === 'string' || typeof sv === 'boolean') sub[sk] = sv;
+                    }
+                    return sub;
+                }
+                if (Array.isArray(item)) return item.filter(x => typeof x === 'number' || typeof x === 'string');
+                return (typeof item === 'number' || typeof item === 'string' || typeof item === 'boolean') ? item : null;
+            });
+        }
+    }
+    try { out.__cls = o.constructor && o.constructor.name; } catch (e) {}
+    return out;
+}
 function buildSnapshot() {
     const tanks = [player1,player2,player3,player4].map((t,i) => {
         const s = serializeTank(t);
         if (s) { s.seat = NET.seatOfTank[i]; s.idx = i; }
         return s;
     });
-    const bl = bullets.filter(b => b && b.active).map(b => ({
-        x:b.x, y:b.y, angle:b.angle, color:b.color, type:b.type, radius:b.radius,
-        vx:b.vx, vy:b.vy, lifeTime:b.lifeTime, trackedColor:b.trackedColor, isMini:b.isMini
-    }));
+    // ★ 通用序列化所有动态对象（技能/子弹/视觉特效全覆盖）
+    const ents = {};
+    for (const name in NET_SYNC_ARRAYS) {
+        let arr;
+        try { arr = eval(name); } catch (e) { arr = null; }
+        if (!Array.isArray(arr)) continue;
+        ents[name] = arr.filter(o => o && (o.active !== false) && (o.life === undefined || o.life > 0)).map(serializeEntity);
+    }
     const pus = powerUps.filter(p => p && p.active && !p.captured).map(p => ({
-        x:p.x, y:p.y, type:p.type, bobOffset:p.bobOffset, rotation:p.rotation, lifeTime:p.lifeTime, size:p.size
+        x:p.x, y:p.y, type:p.type, bobOffset:p.bobOffset, rotation:p.rotation, lifeTime:p.lifeTime, size:p.size,
+        captured:p.captured, active:p.active
     }));
-    const wls = walls.map(w => ({ x:w.x, y:w.y, w:w.w, h:w.h, destroyed:w.destroyed, corrupt:w.corrupt||0, tactical:w.tactical }));
+    const wls = walls.map(w => ({ x:w.x, y:w.y, w:w.w, h:w.h, destroyed:w.destroyed, corrupt:w.corrupt||0, tactical:w.tactical,
+        hp:w.hp, maxHp:w.maxHp, wallHitPoints:w.wallHitPoints }));
     return {
-        tanks, bullets:bl, powerUps:pus, walls:wls,
+        tanks, ents, powerUps:pus, walls:wls,
         scores:[score1,score2,score3,score4],
-        timeFreeze: timeFreeze.active,
-        mapIndex: currentMapIndex
+        timeFreeze: timeFreeze.active ? {active:true, timer:timeFreeze.timer||0} : {active:false},
+        gameMode: gameMode, currentMapIndex: currentMapIndex,
+        shake: { intensity:screenShake.intensity, duration:screenShake.duration, time:screenShake.time },
+        seq: (NET._snapSeq = (NET._snapSeq||0) + 1)
     };
 }
-function hostBroadcast(now) {
-    if (!NET.connected || now - NET.lastBroadcast < 45) return;  // ~22Hz
-    NET.lastBroadcast = now;
+function hostBroadcast() {
+    if (!NET.connected) return;
+    NET.lastBroadcast = performance.now();
     netSend({ t:'snapshot', state: buildSnapshot() });
 }
 
 // ---------- 客户端：渲染快照 ----------
+// ★ 通用重建：用原型 + 字段还原对象，保留 draw/update 方法
+function rebuildEntity(data) {
+    if (!data || typeof data !== 'object') return data;
+    let proto = null;
+    try { const C = data.__cls ? eval(data.__cls) : null; if (C && C.prototype) proto = C.prototype; } catch (e) {}
+    const obj = proto ? Object.create(proto) : {};
+    for (const k in data) {
+        if (k === '__cls') continue;
+        const v = data[k];
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+            // 子对象（tri=[{x,y}] 已在序列化时转 plain）
+            obj[k] = Object.assign({}, v);
+        } else if (Array.isArray(v)) {
+            obj[k] = v.map(item => (item && typeof item === 'object') ? Object.assign({}, item) : item);
+        } else {
+            obj[k] = v;
+        }
+    }
+    return obj;
+}
 function applySnapshot(s) {
     if (!s) return;
+    // 丢弃乱序旧包
+    if (typeof s.seq === 'number' && NET._lastAppliedSeq && s.seq < NET._lastAppliedSeq) return;
+    if (typeof s.seq === 'number') NET._lastAppliedSeq = s.seq;
     if (s.scores) {
         score1=s.scores[0]; score2=s.scores[1]; score3=s.scores[2]; score4=s.scores[3];
         if (typeof updateScoreDisplay === 'function') updateScoreDisplay();
     }
+    if (s.gameMode) gameMode = s.gameMode;
+    if (typeof s.currentMapIndex === 'number' && s.currentMapIndex !== currentMapIndex) currentMapIndex = s.currentMapIndex;
+    if (s.timeFreeze) { timeFreeze.active = !!s.timeFreeze.active; if (s.timeFreeze.timer!==undefined) timeFreeze.timer = s.timeFreeze.timer; }
+    if (s.shake) { screenShake.intensity=s.shake.intensity||0; screenShake.duration=s.shake.duration||0; screenShake.time=s.shake.time||0; }
     if (s.walls && s.walls.length === walls.length) {
-        s.walls.forEach((sw,i) => { walls[i].destroyed=sw.destroyed; walls[i].corrupt=sw.corrupt; walls[i].tactical=sw.tactical; });
+        s.walls.forEach((sw,i) => {
+            walls[i].destroyed=sw.destroyed; walls[i].corrupt=sw.corrupt; walls[i].tactical=sw.tactical;
+            if(sw.hp!==undefined) walls[i].hp=sw.hp; if(sw.maxHp!==undefined) walls[i].maxHp=sw.maxHp;
+        });
     }
     if (s.tanks) {
         s.tanks.forEach(st => {
+            if (!st || typeof st.idx !== 'number') return;  // ★ 空座位 serializeTank 返回 null，必须跳过
             const t = [player1,player2,player3,player4][st.idx];
             if (!t) return;
             for (const k in st) {
                 if (k==='seat'||k==='idx'||k==='stats') continue;
+                // 坐标走插值：首次直接落位，后续在 interpolateTanks 里平滑逼近
+                if (k==='x'||k==='y') { if (t._netInit) continue; }
                 t[k] = st[k];
             }
+            if (typeof st.x === 'number') { t._netTX = st.x; t._netTY = st.y; }
             if (st.stats) t.stats = st.stats;
+            t._netInit = true;
             t.ai = null;
         });
     }
-    if (s.bullets) {
-        bullets = s.bullets.map(sb => {
-            const b = new Bullet(sb.x, sb.y, sb.angle, sb.color, null, sb.type);
-            b.vx=sb.vx; b.vy=sb.vy; b.radius=sb.radius; b.lifeTime=sb.lifeTime;
-            b.trackedColor=sb.trackedColor; b.isMini=sb.isMini; b.active=true;
-            return b;
-        });
+    // ★ 通用重建所有动态对象数组（技能投射物 + 视觉特效全覆盖）
+    if (s.ents) {
+        for (const name in NET_SYNC_ARRAYS) {
+            if (s.ents[name]) {
+                try { eval(name + ' = s.ents[name].map(rebuildEntity);'); } catch (e) {}
+            }
+        }
     }
     if (s.powerUps) {
         powerUps = s.powerUps.map(sp => {
             const p = new PowerUp(sp.x, sp.y, sp.type);
-            p.bobOffset=sp.bobOffset; p.rotation=sp.rotation; p.lifeTime=sp.lifeTime; p.size=sp.size; p.active=true;
+            for (const k in sp) p[k] = sp[k];
+            p.active = true;
             return p;
         });
     }
@@ -9244,22 +9365,59 @@ function netApplyEvent(ev) {
         spawnFloatingText(ev.x, ev.y, ev.text, ev.color||'#fff', ev.size||14);
     }
 }
+// 客户端逐帧坐标插值：向主机快照的目标位置平滑逼近，消除 22Hz 跳变造成的卡顿感
+function interpolateTanks(dt) {
+    const k = Math.min(1, dt * 18);   // 插值系数，越大越快贴合
+    [player1,player2,player3,player4].forEach(t => {
+        if (!t || !t._netInit) return;
+        if (typeof t._netTX === 'number') {
+            const dx = t._netTX - t.x, dy = t._netTY - t.y;
+            if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+                t.x += dx * k; t.y += dy * k;
+            } else { t.x = t._netTX; t.y = t._netTY; }
+        }
+    });
+}
 // 客户端每帧：上报输入 + 渲染快照 + 特效动画
 NET.clientRenderFrame = function(now) {
     const dt = Math.min((now - NET.lastRenderTime)/1000, 0.05);
     NET.lastRenderTime = now;
-    // 上报输入（~30Hz）
-    if (NET.connected && now - (NET._lastInputSend||0) > 33) {
-        NET._lastInputSend = now;
-        netSend({ t:'input', seat:NET.seat, up:NET.input.up, down:NET.input.down,
-            left:NET.input.left, right:NET.input.right, fire:NET.input.fire, angle:NET.input.angle });
-    }
-    applySnapshot(NET.lastSnapshot);
+    // ★ 仅当收到新快照时才重建对象（快照~30Hz，渲染60Hz），避免每帧 GC 卡顿
+    if (NET._snapDirty) { applySnapshot(NET.lastSnapshot); NET._snapDirty = false; }
+    else if (NET.lastSnapshot) interpolateTanks(dt);
+    // ★ 客户端预测：访客操作自己座位坦克时，本地立即推进位置，消除操作延迟感。
+    //   房主权威快照到达后通过 _netTX/_netTY 插值平滑校正，预测偏差自动收敛。
+    predictLocalTank(dt);
     // 特效动画继续
     updateVisualEffects(dt);
     draw();
     animationId = requestAnimationFrame(gameLoop);
 };
+// ★ 客户端预测：根据本地输入对自己的坦克做轻量位移/转向预测（真实判定仍在房主）
+function predictLocalTank(dt) {
+    if (!NET.active || NET.role !== 'client' || !NET.seat) return;
+    const t = [player1,player2,player3,player4][NET.seat - 1];
+    if (!t || !t.alive || !t._netInit) return;
+    const inp = NET.input;
+    if (!inp) return;
+    // 手机摇杆角度优先，其次键鼠左右转向
+    if (typeof inp.angle === 'number') {
+        let diff = ((inp.angle - t.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        t.angle += Math.max(-t.rotateSpeed * dt * 3, Math.min(t.rotateSpeed * dt * 3, diff));
+    } else {
+        if (inp.left) t.angle -= t.rotateSpeed * dt;
+        if (inp.right) t.angle += t.rotateSpeed * dt;
+    }
+    const spd = t.speed || t.baseSpeed || 150;
+    let mx = 0, my = 0;
+    if (inp.up) { mx += Math.cos(t.angle) * spd * dt; my += Math.sin(t.angle) * spd * dt; }
+    if (inp.down) { mx -= Math.cos(t.angle) * spd * dt; my -= Math.sin(t.angle) * spd * dt; }
+    if (mx || my) {
+        const half = t.size / 2;
+        t.x = Math.max(half, Math.min(canvas.width - half, t.x + mx));
+        t.y = Math.max(half, Math.min(canvas.height - half, t.y + my));
+    }
+}
 function updateVisualEffects(dt) {
     for (let i=particles.length-1;i>=0;i--){ particles[i].update(dt); if(particles[i].life<=0) particles.splice(i,1); }
     for (let i=explosionParticles.length-1;i>=0;i--){ explosionParticles[i].update(dt); if(explosionParticles[i].life<=0) explosionParticles[i].splice(i,1); }
@@ -9295,14 +9453,17 @@ function netShowGameOver(m) {
     gameOverScreen.classList.remove('hidden');
 }
 
-// ---------- 主机广播钩子（挂到主循环） ----------
-const _netOrigGameLoop = gameLoop;
-// 在主循环 draw 之后广播快照：通过包装 update 末尾不可靠，改为 RAF 独立节流
-function netHostBroadcastLoop(now) {
-    if (NET.active && NET.role === 'host' && gameRunning) hostBroadcast(now);
-    requestAnimationFrame(netHostBroadcastLoop);
+// ---------- 主机广播钩子 ----------
+// ★ 联机修复：原用 requestAnimationFrame 驱动广播，后台标签页会被浏览器完全暂停
+//   导致访客收不到快照、画面不动。改用 setInterval 定时驱动，不依赖渲染帧。
+let _netBroadcastTimer = null;
+function ensureHostBroadcastTimer() {
+    if (_netBroadcastTimer) return;
+    _netBroadcastTimer = setInterval(() => {
+        if (NET.active && NET.role === 'host' && gameRunning) hostBroadcast();
+    }, 33); // ~30Hz
 }
-requestAnimationFrame(netHostBroadcastLoop);
+ensureHostBroadcastTimer();
 
 // ---------- 联机输入采集（玩家控制自己座位对应的坦克） ----------
 function netUpdateLocalInput() {
@@ -9325,8 +9486,20 @@ function netUpdateLocalInput() {
     NET.input.fire = !!keys['Space'];
     NET.input.angle = (typeof mouseInCanvas !== 'undefined' && mouseInCanvas) ? Math.atan2(mouseY - 300, mouseX - 500) : null;
 }
-// 客户端：把本地输入应用到自己座位对应坦克（用于客户端本地预览，真实判定在主机）
-setInterval(() => { if (NET.active && NET.role==='client') netUpdateLocalInput(); }, 16);
+// 客户端：把本地输入应用到自己座位对应坦克 + 高频上报给房主
+// ★ 联机修复：输入上报独立用 setInterval（33ms≈30Hz），不依赖 RAF。
+//   后台标签页 RAF 会被暂停，若上报挂在 RAF 上会导致访客操作发不出去。
+setInterval(() => {
+    if (NET.active && NET.role === 'client') {
+        netUpdateLocalInput();
+        if (NET.connected && nowSafe() - (NET._lastInputSend || 0) > 30) {
+            NET._lastInputSend = nowSafe();
+            netSend({ t:'input', seat:NET.seat, up:NET.input.up, down:NET.input.down,
+                left:NET.input.left, right:NET.input.right, fire:NET.input.fire, angle:NET.input.angle });
+        }
+    }
+}, 16);
+function nowSafe() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 
 // 下一局按钮：联机时通知其他玩家
 const _netNextBtn = document.getElementById('nextRoundBtn');
@@ -9426,6 +9599,7 @@ function isMobileControlledTank(tank) {
         setKnob(0, 0); clearMoveInput();
     }
 
+    function isFixedMode() { return !!(typeof SETTINGS !== 'undefined' && SETTINGS.joystickFixed); }
     function onJoyDown(e) {
         if (joyPointer !== null) return;
         if (e.target.closest && (e.target.closest('#mobileFire') || e.target.closest('#mobileFsExit'))) return;
@@ -9433,17 +9607,28 @@ function isMobileControlledTank(tank) {
         joyPointer = e.pointerId;
         try { (layer || wrap).setPointerCapture(e.pointerId); } catch (err) {}
         clearTimers();
-        pressing = true; baseFixed = false;
+        pressing = true;
         pressStart = performance.now();
-        joy.classList.add('following'); // 拖动跟手，关闭过渡
-        setBase(e.clientX, e.clientY);
-        setKnob(0, 0);
-        // 长按 ≥0.1s → 摇杆在当前位置固定（此后手指移动只控制 knob 方向/力度，底座不再移动）
-        fixedTimer = setTimeout(() => {
-            if (!pressing) return;
+        if (isFixedMode()) {
+            // ★ 固定模式：摇杆永远在左下原位，底座不跟随手指；手指位置直接决定 knob 方向/力度
             baseFixed = true;
+            base.x = origCenter.x; base.y = origCenter.y;
+            joy.style.transform = 'translate(0px, 0px)';
             joy.classList.remove('following');
-        }, T_HOLD);
+            setKnob(e.clientX - origCenter.x, e.clientY - origCenter.y);
+        } else {
+            // 不固定（跟随手指）模式
+            baseFixed = false;
+            joy.classList.add('following'); // 拖动跟手，关闭过渡
+            setBase(e.clientX, e.clientY);
+            setKnob(0, 0);
+            // 长按 ≥0.1s → 摇杆在当前位置固定（此后手指移动只控制 knob 方向/力度，底座不再移动）
+            fixedTimer = setTimeout(() => {
+                if (!pressing) return;
+                baseFixed = true;
+                joy.classList.remove('following');
+            }, T_HOLD);
+        }
     }
     function onJoyMove(e) {
         if (e.pointerId !== joyPointer || !pressing) return;
@@ -9453,7 +9638,7 @@ function isMobileControlledTank(tank) {
             setBase(e.clientX, e.clientY);
             setKnob(0, 0);
         } else {
-            // 已长按固定：底座不动，knob 相对底座移动产生方向/力度
+            // 已长按固定 / 固定模式：底座不动，knob 相对底座移动产生方向/力度
             setKnob(e.clientX - base.x, e.clientY - base.y);
         }
     }
@@ -9463,10 +9648,16 @@ function isMobileControlledTank(tank) {
         const held = performance.now() - pressStart;
         clearTimers();
         pressing = false; joyPointer = null;
-        joy.classList.remove('following');
+        const fixed = isFixedMode();
+        if (!fixed) joy.classList.remove('following');
         setKnob(0, 0); clearMoveInput();
-        // 未长按(<0.1s)松开 → 0.2s 后自动回归原位；长按固定后松开 → 0.5s 后自动回归原位
-        returnTimer = setTimeout(() => returnToOrig(false), held < T_HOLD ? T_QUICK : T_FIXED);
+        if (fixed) {
+            // 固定模式：松开即归零，底座本就没动，无需回归动画
+            baseFixed = false;
+        } else {
+            // 未长按(<0.1s)松开 → 0.2s 后自动回归原位；长按固定后松开 → 0.5s 后自动回归原位
+            returnTimer = setTimeout(() => returnToOrig(false), held < T_HOLD ? T_QUICK : T_FIXED);
+        }
     }
 
     const touchTarget = layer || wrap;
