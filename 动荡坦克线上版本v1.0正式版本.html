@@ -1676,6 +1676,7 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
             <div>玩家2 · 方向键 + 小键盘0</div>
             <div id="p3Tip" style="display:none;">玩家3 · 鼠标 + 左键</div>
             <div id="p4Tip" style="display:none;">玩家4 · IJKL + Shift</div>
+            <div id="netTip" style="display:none;"></div>
         </div>
     </div>
 </div>
@@ -8832,6 +8833,9 @@ document.getElementById('quitGameBtn').addEventListener('click', () => {
 
 function resetScores() {
     score1=0; score2=0; score3=0; score4=0;
+    // 恢复本地操作提示（联机模式会在 netLocalStart 末尾改为「你自己的操作」）
+    const _tips=document.getElementById('controlTips'), _netTip=document.getElementById('netTip');
+    if (_tips && _netTip) { _netTip.style.display='none'; [..._tips.children].forEach(c => { if (c!==_netTip) c.style.display=''; }); }
     updateScoreDisplay();
     p2ScoreContainer.style.display='none';
     p3ScoreContainer.style.display='none';
@@ -9173,6 +9177,18 @@ function netLocalStart() {
         NET._snapDirty = false;
         NET.lastRenderTime = performance.now();
         [player1,player2,player3,player4].forEach(t => { if (t) { t._netInit = false; t._netTX = undefined; t._netTY = undefined; } });
+    }
+    // ★ 联机：底部只显示「你自己」的操作方式
+    if (NET.active) {
+        const tb=document.getElementById('controlTips'), nt=document.getElementById('netTip');
+        if (tb && nt) {
+            [...tb.children].forEach(c => { if (c!==nt) c.style.display='none'; });
+            const me = NET.isHost ? '房主' : ('座位 ' + NET.seat);
+            nt.textContent = SETTINGS.controlMode === 'mobile'
+                ? '你（' + me + '）· 左下摇杆移动 + 右下开火'
+                : '你（' + me + '）· WASD 移动 + 空格开火';
+            nt.style.display = 'block';
+        }
     }
     gameRunning = true;
     lastTime = performance.now();
