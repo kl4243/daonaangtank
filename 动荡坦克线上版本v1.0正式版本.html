@@ -1725,6 +1725,7 @@ const LOCAL_VERSION_DATA = {
     updateNotes: [
         '🎉 动荡坦克线上版本 v1.0 更新',
         '【联机重写】彻底修复访客画面不动：广播/上报改用定时器驱动，不再受后台标签暂停影响',
+        '【联机修复】解决大快照被网络拆分丢弃：服务端完整重组 WebSocket 分帧/续帧，访客画面、子弹、技能、结算实时同步',
         '【联机同步】坦克/子弹/技能/爆炸/碎片/飘字/结算全量同步，双端画面100%一致',
         '【联机流畅】新增客户端预测：访客操作立即响应，30Hz高频同步 + 平滑插值',
         '【摇杆切换】调节页新增摇杆「固定(左下)/跟随手指」模式切换',
@@ -9436,15 +9437,18 @@ NET.scheduleEnd = function(winners, teams) {
         // 记录胜者座位用于广播
         const winSeats = winners.map(t => t && NET.seatOfTank[[player1,player2,player3,player4].indexOf(t)]).filter(Boolean);
         const winTeam = winners.length ? winners[0].teamId : 0;
-        netSend({ t:'gameover', winners:winSeats, team:winTeam, scores:[score1,score2,score3,score4] });
+        // ★ 先在本机结算，再取本机文案一起下发，保证两端胜负文字完全一致
         endGame(winners, teams);
+        const endText = winnerText ? winnerText.textContent : '';
+        netSend({ t:'gameover', winners:winSeats, team:winTeam, scores:[score1,score2,score3,score4], text:endText });
     }, 1500);
 };
 function netShowGameOver(m) {
     gameRunning = false;
     if (m.scores) { score1=m.scores[0]; score2=m.scores[1]; score3=m.scores[2]; score4=m.scores[3]; if(typeof updateScoreDisplay==='function') updateScoreDisplay(); }
     if (winnerText) {
-        if (!m.winners || m.winners.length===0) winnerText.textContent = '💥 同归于尽！';
+        if (m.text) winnerText.textContent = m.text;   // ★ 与房主端完全一致的文案
+        else if (!m.winners || m.winners.length===0) winnerText.textContent = '💥 同归于尽！';
         else {
             const color = NET_SEAT_COLORS[m.winners[0]] || '#4CAF50';
             winnerText.textContent = '🏆 座位 ' + m.winners.join('、') + ' 获胜！';

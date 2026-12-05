@@ -55,6 +55,7 @@ const DEFAULT_ANNOUNCEMENT = {
     updateNotes: [
         '🎉 动荡坦克线上版本 v1.0 更新',
         '【联机重写】彻底修复访客画面不动：广播/上报改用定时器驱动，不再受后台标签暂停影响',
+        '【联机修复】解决大快照被网络拆分丢弃：服务端完整重组 WebSocket 分帧/续帧，访客画面、子弹、技能、结算实时同步',
         '【联机同步】坦克/子弹/技能/爆炸/碎片/飘字/结算全量同步，双端画面100%一致',
         '【联机流畅】新增客户端预测：访客操作立即响应，30Hz高频同步 + 平滑插值',
         '【摇杆切换】调节页新增摇杆「固定(左下)/跟随手指」模式切换',
@@ -358,7 +359,8 @@ function handleMessage(sock, msg) {
                 t: 'gameover',
                 winners: Array.isArray(msg.winners) ? msg.winners : [],
                 team: msg.team || 0,
-                scores: Array.isArray(msg.scores) ? msg.scores : [0,0,0,0]
+                scores: Array.isArray(msg.scores) ? msg.scores : [0,0,0,0],
+                text: typeof msg.text === 'string' ? msg.text : ''
             }, sock);
             break;
         }
@@ -403,7 +405,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/status') {
         sendJSON(res, 200, {
             ok: true, online: true, onlinePlayers: totalOnline(),
-            rooms: rooms.size, protocol: 'v1.0', build: '2026-12-05-frame-buffer-v2',
+            rooms: rooms.size, protocol: 'v1.0', build: '2026-12-05-frame-buffer-v3',
             roomList: [...rooms.values()].map(r => ({ room: r.code, mode: r.mode, players: r.players.length, started: r.started }))
         });
         return;
