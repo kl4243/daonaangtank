@@ -1,7 +1,7 @@
 {
   "name": "daonaangtank",
-  "version": "23.0.0",
-  "description": "动荡坦克 v23.0.0 正式版本 · 联机服务器",
+  "version": "1.0.0",
+  "description": "动荡坦克线上版本 v1.0 正式版本 · 联机服务器",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

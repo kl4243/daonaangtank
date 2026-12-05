@@ -1,5 +1,5 @@
 /**
- * 动荡坦克 v23.0.0 正式版本 · 联机服务器
+ * 动荡坦克线上版本 v1.0 正式版本 · 联机服务器
  * ------------------------------------------------------------------
  * 纯 Node.js 实现（零第三方依赖）：
  *   1. 静态文件服务（托管游戏 HTML）
@@ -31,7 +31,7 @@
  *     { t:'kicked' }                                被踢/房间关闭
  *
  * 启动： node server.js
- * 访问： http://localhost:8080/动荡坦克v23.0.0正式版本.html
+ * 访问： http://localhost:8080/动荡坦克线上版本v1.0正式版本.html
  */
 
 'use strict';
@@ -44,24 +44,22 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
 const ROOT = __dirname;
-const GAME_FILE = '动荡坦克v23.0.0正式版本.html';
+const GAME_FILE = '动荡坦克线上版本v1.0正式版本.html';
 
 // ------------------------------------------------------------------
-// 公告
+// 公告（★ v1.0 线上版本）
 // ------------------------------------------------------------------
 const DEFAULT_ANNOUNCEMENT = {
-    version: '23.0.0',
+    version: '1.0',
     updateTime: '2026-12-05',
     updateNotes: [
-        '文件与版本升级为「动荡坦克 v23.0.0 正式版本」',
-        '【界面】全面优化交互效果：子模式切换动画、联机面板、皮肤面板与按钮反馈',
-        '【模式】单人/双人/三人/四人整合为「本地模式」，点击后展开子模式；旁边新增「联机模式」',
-        '【联机】正式联机：创建/加入房间（4 位房间号）、AI 补位、1v1/2v2/三人乱斗/四人乱斗',
-        '【特效】坦克爆炸产生 6 个正方形 + 2 个不规则三角形破碎碎片',
-        '【地图】移除大地图/中地图，统一为经典地图 1100×700',
-        '【子弹】所有子弹线条化并添加尾迹',
-        '【技能箱】删除毒圈/浮游炮/龙血之刃/电磁/无敌，并优化全部技能箱特效与反馈',
-        '【结算】坦克死亡后延迟 1.5 秒进入下一局，延迟期间动画继续显示'
+        '🎉 动荡坦克线上版本 v1.0 正式发布！',
+        '【升级】正式上线 Render 服务器，支持跨网络实时联机对战',
+        '【操作】新增操作模式切换：电脑端键鼠 / 手机端虚拟摇杆 + 开火键，双端同步联机',
+        '【手机】摇杆顺手化优化（多点触控、死区、平滑跟随），左下摇杆 + 右下开火',
+        '【全屏】调节页新增局内全屏与手机横屏功能，手机端自动横屏适配',
+        '【精简】移除全部皮肤选项，界面更清爽',
+        '【联机】房间系统：创建/加入房间、AI 补位、1v1/2v2/三人乱斗/4人乱斗'
     ]
 };
 
@@ -329,7 +327,7 @@ function handleUpgrade(req, socket) {
         'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n' +
         'Connection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n'
     );
-    wsSend(socket, { t: 'welcome', msg: '动荡坦克联机服务器 v23', online: totalOnline() });
+    wsSend(socket, { t: 'welcome', msg: '动荡坦克线上版本 v1.0 联机服务器', online: totalOnline() });
     socket.on('data', chunk => handleWsFrame(socket, chunk));
     socket.on('close', () => leaveRoom(socket));
     socket.on('error', () => leaveRoom(socket));
@@ -347,7 +345,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/status') {
         sendJSON(res, 200, {
             ok: true, online: true, onlinePlayers: totalOnline(),
-            rooms: rooms.size, protocol: 'v2.0',
+            rooms: rooms.size, protocol: 'v1.0',
             roomList: [...rooms.values()].map(r => ({ room: r.code, mode: r.mode, players: r.players.length, started: r.started }))
         });
         return;
@@ -358,7 +356,7 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', handleUpgrade);
 server.listen(PORT, HOST, () => {
     console.log('====================================================');
-    console.log('  动荡坦克 v23.0.0 正式版本 · 联机服务器已启动');
+    console.log('  动荡坦克线上版本 v1.0 正式版本 · 联机服务器已启动');
     console.log('  游戏：   http://localhost:' + PORT + '/' + GAME_FILE);
     console.log('  公告：   http://localhost:' + PORT + '/api/announcement');
     console.log('  状态：   http://localhost:' + PORT + '/api/status');

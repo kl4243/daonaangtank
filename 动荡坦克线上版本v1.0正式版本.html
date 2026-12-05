@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>动荡坦克 v23.0.0 正式版本</title>
+<title>动荡坦克线上版本 v1.0 正式版本</title>
 <style>
 /* ============================================================
    主题变量：浅色（默认）
@@ -170,6 +170,93 @@ body.dark #settingsBtn:hover { background: #1e293b; border-color: #60a5fa; color
     transition: background .25s;
 }
 canvas { display: block; background: var(--bg-panel); cursor: crosshair; }
+
+/* ============ v1.0：手机端虚拟摇杆 + 开火键 ============ */
+.mobile-controls {
+    position: absolute; inset: 0; z-index: 8;
+    pointer-events: none;   /* 容器穿透，仅子控件接收触摸 */
+    touch-action: none;
+    -webkit-user-select: none; user-select: none;
+}
+.mobile-controls.hidden { display: none; }
+.mobile-joystick {
+    position: absolute; left: 26px; bottom: 26px;
+    width: 132px; height: 132px;
+    pointer-events: auto; touch-action: none;
+}
+.joy-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,.10), rgba(59,130,246,.04));
+    border: 2px solid rgba(59,130,246,.45);
+    box-shadow: 0 0 0 6px rgba(59,130,246,.06), inset 0 0 18px rgba(59,130,246,.12);
+}
+.joy-ring::before, .joy-ring::after {
+    content: ''; position: absolute; background: rgba(59,130,246,.22);
+}
+.joy-ring::before { left: 50%; top: 12%; width: 2px; height: 76%; transform: translateX(-50%); }
+.joy-ring::after { top: 50%; left: 12%; height: 2px; width: 76%; transform: translateY(-50%); }
+.joy-knob {
+    position: absolute; left: 50%; top: 50%;
+    width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #60a5fa, #2563eb);
+    border: 2px solid #93c5fd;
+    box-shadow: 0 4px 14px rgba(37,99,235,.5), inset 0 2px 6px rgba(255,255,255,.4);
+    transition: transform .06s linear;
+}
+.mobile-fire {
+    position: absolute; right: 30px; bottom: 30px;
+    width: 104px; height: 104px; border-radius: 50%;
+    pointer-events: auto; touch-action: none;
+    background: radial-gradient(circle at 35% 30%, #ff8a80, #e53935);
+    border: 3px solid #ffc1b8; color: #fff;
+    font-size: 34px; line-height: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(229,57,53,.55), inset 0 2px 8px rgba(255,255,255,.35);
+    -webkit-tap-highlight-color: transparent;
+}
+.mobile-fire span { font-size: 12px; font-weight: 800; margin-top: 2px; letter-spacing: 1px; }
+.mobile-fire.firing { transform: scale(.9); filter: brightness(1.25); box-shadow: 0 2px 8px rgba(229,57,53,.6); }
+.mobile-fs-exit {
+    position: absolute; right: 18px; top: 18px;
+    width: 40px; height: 40px; border-radius: 10px;
+    pointer-events: auto; touch-action: none;
+    background: rgba(15,23,42,.55); color: #fff; border: 1px solid rgba(255,255,255,.25);
+    font-size: 18px; display: none;
+}
+body.dark .mobile-fs-exit { background: rgba(0,0,0,.55); }
+.mobile-fs-exit.show { display: block; }
+/* 手机端横屏时进一步缩小摇杆，避免遮挡 */
+@media (orientation: landscape) and (max-height: 500px) {
+    .mobile-joystick { left: 16px; bottom: 16px; width: 108px; height: 108px; }
+    .joy-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+    .mobile-fire { right: 20px; bottom: 18px; width: 88px; height: 88px; font-size: 28px; }
+}
+/* ★ v1.0：手机端局内全屏——铺满屏幕、横屏适配 */
+body.mobile-fullscreen, body.mobile-fullscreen * { touch-action: manipulation; }
+body.mobile-fullscreen { overflow: hidden; background: #000; }
+body.mobile-fullscreen .game-wrapper {
+    width: 100vw; height: 100vh; border-radius: 0; border: none;
+    box-shadow: none; display: flex; flex-direction: column;
+}
+body.mobile-fullscreen .top-bar,
+body.mobile-fullscreen .bottom-panel { display: none !important; }
+body.mobile-fullscreen .game-area {
+    flex: 1; height: auto; width: 100vw;
+    display: flex; align-items: center; justify-content: center;
+}
+body.mobile-fullscreen #gameCanvas {
+    width: 100vw; height: 100vh;
+    object-fit: contain;
+}
+/* 竖屏时提示旋转（仅手机全屏） */
+body.mobile-fullscreen.portrait-hint::after {
+    content: '↻ 建议横屏游玩，体验更佳';
+    position: fixed; left: 50%; top: 12px; transform: translateX(-50%);
+    background: rgba(15,23,42,.72); color: #fff; padding: 8px 16px;
+    border-radius: 20px; font-size: 13px; font-weight: 700; z-index: 50;
+    pointer-events: none;
+}
 
 /* ============ 淘汰播报 ============ */
 .kill-feed {
@@ -346,6 +433,7 @@ body.dark .mode-tab.active {
     color: #fff; box-shadow: 0 2px 6px rgba(239,68,68,.35);
 }
 .mode-tab { position: relative; }
+.mode-tab-badge.online-badge { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16,185,129,.4); }
 body.dark .mode-tab-badge { box-shadow: 0 2px 6px rgba(239,68,68,.5); }
 
 /* ============ v23：本地模式子标签 ============ */
@@ -446,41 +534,6 @@ body.dark .online-status-badge.offline { background: rgba(239,68,68,.15); color:
     font-family: "Courier New", monospace; font-weight: 800;
     color: #8b5cf6; background: var(--bg-panel); padding: 1px 6px; border-radius: 4px;
 }
-
-/* ============ v23：皮肤面板 ============ */
-.skin-panel {
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 18px 20px;
-    box-shadow: 0 2px 8px rgba(15,23,42,.04);
-    animation: subFade .32s ease-out;
-    transition: background .25s, border-color .25s;
-}
-.skin-panel.hidden { display: none; }
-.skin-panel h2 { font-size: 17px; font-weight: 900; color: var(--text-strong); margin-bottom: 4px; }
-.skin-panel > p { font-size: 12px; color: var(--text-mute); font-weight: 600; margin-bottom: 14px; }
-.skin-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-}
-.skin-card {
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-    padding: 12px 8px; cursor: pointer;
-    background: var(--bg-soft); border: 2px solid var(--border);
-    border-radius: 12px; transition: all .16s;
-    font-family: inherit;
-}
-.skin-card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(15,23,42,.1); border-color: #bfdbfe; }
-.skin-card.selected { border-color: #3b82f6; background: linear-gradient(135deg, #eff6ff, #f5f3ff); box-shadow: 0 6px 16px rgba(59,130,246,.2); }
-body.dark .skin-card.selected { background: rgba(59,130,246,.18); border-color: #60a5fa; }
-.skin-swatch {
-    width: 40px; height: 40px; border-radius: 10px;
-    border: 2px solid rgba(0,0,0,.15);
-    box-shadow: inset 0 2px 6px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.15);
-}
-.skin-name { font-size: 12px; font-weight: 800; color: var(--text-strong); }
-.skin-card.selected .skin-name { color: #3b82f6; }
-body.dark .skin-card.selected .skin-name { color: #93c5fd; }
 
 /* ============ v23：联机房间系统 ============ */
 .net-subtabs {
@@ -626,7 +679,7 @@ body.dark .team-btn:hover { background: #1e293b; border-color: #3b82f6; color: #
 }
 .start-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1.8fr;
+    grid-template-columns: 1fr 1fr 1.8fr;
     gap: 8px;
 }
 .btn-secondary, .btn-primary, .btn-danger {
@@ -1157,7 +1210,7 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
         <div class="update-modal-header">
             <div class="update-modal-badge">TANK TURMOIL · REMASTERED</div>
             <div class="update-modal-title">📢 版本更新公告</div>
-            <div class="update-modal-version" id="updateVersionTag">v23.0.0</div>
+            <div class="update-modal-version" id="updateVersionTag">v1.0</div>
         </div>
         <div class="update-modal-body">
             <div class="update-meta-row">
@@ -1220,12 +1273,22 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
         <canvas id="gameCanvas" width="1100" height="700"></canvas>
         <div class="kill-feed" id="killFeed"></div>
 
+        <!-- ★ v1.0：手机端虚拟摇杆 + 开火键 -->
+        <div class="mobile-controls hidden" id="mobileControls">
+            <div class="mobile-joystick" id="mobileJoystick">
+                <div class="joy-ring"></div>
+                <div class="joy-knob" id="joyKnob"></div>
+            </div>
+            <button class="mobile-fire" id="mobileFire">🔥<span>开火</span></button>
+            <button class="mobile-fs-exit" id="mobileFsExit" title="退出全屏">⛶</button>
+        </div>
+
         <div class="overlay hidden light" id="startScreen">
             <div class="start-layout">
                 <div class="start-brand">
                     <div class="start-logo">🎮</div>
                     <div class="start-title">动荡坦克</div>
-                    <div class="start-version">TANK TURMOIL · v23.0.0 正式版本</div>
+                    <div class="start-version">TANK TURMOIL · 线上版本 v1.0 正式版本</div>
                 </div>
                 <div class="mode-tabs" id="mainModeTabs">
                     <button class="mode-tab active" data-group="local">
@@ -1233,7 +1296,7 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                     </button>
                     <button class="mode-tab" data-group="online">
                         <span class="mode-tab-icon">🌐</span><span>联机模式</span>
-                        <span class="mode-tab-badge">筹备中</span>
+                        <span class="mode-tab-badge online-badge">已上线</span>
                     </button>
                 </div>
                 <div class="sub-mode-tabs" id="localSubModes">
@@ -1319,17 +1382,11 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                     </div>
 
                     <div class="net-msg" id="netMsg"></div>
-                    <p class="online-note">联机需要对局双方通过 <code>node server.js</code> 启动同一服务器（或连接同一部署地址）。</p>
-                </div>
-                <div class="skin-panel hidden" id="skinPanel">
-                    <h2>🎨 坦克皮肤</h2>
-                    <p>选择皮肤配色（对局内以各自队伍颜色为准，此处仅预览外观）</p>
-                    <div class="skin-grid" id="skinGrid"></div>
+                    <p class="online-note">🌐 线上版本已连接公共服务器，把 4 位房间号发给好友即可跨网络对战。手机端与电脑端可互通联机。</p>
                 </div>
                 <div class="start-actions">
                     <button class="btn-secondary" id="btnGuide">📖 指南</button>
                     <button class="btn-secondary" id="btnConfig">⚙️ 调节</button>
-                    <button class="btn-secondary" id="btnSkin">🎨 皮肤</button>
                     <button class="btn-primary" id="btnStart">▶ 开始游戏</button>
                 </div>
             </div>
@@ -1343,11 +1400,31 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                 </div>
                 <div class="panel-body">
                     <div class="config-block">
-                        <div class="config-block-head"><span>⛶</span> 全屏显示
+                        <div class="config-block-head"><span>🎮</span> 操作模式
+                            <span class="cb-actions"><span class="fs-state" id="controlModeState">自动检测</span></span>
+                        </div>
+                        <div class="option-group" id="controlModeGroup">
+                            <button data-value="pc">💻 电脑端（键鼠）</button>
+                            <button data-value="mobile">📱 手机端（摇杆）</button>
+                        </div>
+                        <p class="detail-hint">电脑端：玩家1 WASD+空格 / 玩家2 方向键+小键盘0；手机端：左下角虚拟摇杆移动 + 右下角开火键。双端操作均可同步至联机对战</p>
+                    </div>
+                    <div class="config-block">
+                        <div class="config-block-head"><span>⛶</span> 局内全屏
                             <span class="cb-actions"><span class="fs-state" id="fullscreenState">窗口模式</span></span>
                         </div>
-                        <button class="btn-secondary" id="btnFullscreen">⛶ 进入全屏</button>
-                        <p class="detail-hint">全屏状态下按 <span class="key-tag">Z</span> 键自动退出全屏</p>
+                        <div class="option-group" id="ingameFullscreenGroup">
+                            <button data-value="0" class="active">关闭</button>
+                            <button data-value="1">开启（进入对局自动全屏）</button>
+                        </div>
+                        <div id="landscapeRow" style="margin-top:8px;">
+                            <div class="option-group" id="landscapeGroup">
+                                <button data-value="0">手机横屏关闭</button>
+                                <button data-value="1" class="active">手机横屏开启</button>
+                            </div>
+                        </div>
+                        <button class="btn-secondary" id="btnFullscreen" style="margin-top:8px;">⛶ 立即进入全屏</button>
+                        <p class="detail-hint">开启后进入对局自动全屏；手机端将尝试自动锁定横屏。全屏状态下按 <span class="key-tag">Z</span> 键退出</p>
                     </div>
                     <div class="config-block">
                         <div class="config-block-head"><span>🗺️</span> 地图大小
@@ -1362,7 +1439,7 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                             <button data-value="1">困难</button>
                             <button data-value="2">专家</button>
                         </div>
-                        <p class="detail-hint">★ v23.0.0 正式版：模式整合（本地 / 联机）/ 界面交互优化 / 子弹线条化 + 尾迹 / 爆炸碎片 / 技能箱精简与特效优化 / 皮肤选项</p>
+                        <p class="detail-hint">★ 线上版本 v1.0：跨网络联机 / 电脑端+手机端双操作模式 / 局内全屏与手机横屏 / 子弹线条化 + 尾迹 / 爆炸碎片 / 技能箱精简与特效优化</p>
                     </div>
                     <div class="config-block">
                         <div class="config-block-head"><span>✨</span> 画质质量</div>
@@ -1436,19 +1513,16 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                         </ul>
                     </div>
                     <div class="guide-section">
-                        <h3>v23.0 正式版 更新内容</h3>
+                        <h3>线上版本 v1.0 正式版 更新内容</h3>
                         <ul>
-                            <li><strong>版本与文件名</strong>：全版本号升级为 v23.0.0 正式版，文件名统一为「动荡坦克v23.0.0正式版本」</li>
-                            <li><strong>界面优化</strong>：全面优化交互效果——子模式切换动画、联机面板、皮肤面板、按钮悬停与前馈反馈</li>
-                            <li><strong>模式整合</strong>：单人/双人/三人/四人整合为「本地模式」（点击后自动展开子模式）；旁边新增「联机模式」</li>
-                            <li><strong>联机准备</strong>：新增 server.js 服务器，公告改由服务器下发（/api/announcement），联机对战开发中</li>
-                            <li><strong>爆炸碎片</strong>：坦克爆炸产生 6 个正方形 + 2 个不规则三角形破碎碎片</li>
-                            <li><strong>地图统一</strong>：删除大地图 / 中地图，统一为经典地图 1100×700</li>
-                            <li><strong>子弹线条化</strong>：所有子弹改为线条绘制并添加渐隐尾迹</li>
-                            <li><strong>技能箱调整</strong>：删除毒圈 / 浮游炮 / 龙血之刃 / 电磁 / 无敌五种技能箱</li>
-                            <li><strong>技能箱特效</strong>：全部技能箱特效优化——能量脉冲光环 + 旋转刻度环，反馈更真实</li>
-                            <li><strong>皮肤选项</strong>：新增皮肤选择按钮（外观预览，队伍色以对局为准）</li>
-                            <li><strong>历史版本整理</strong>：v22.0 更新内容转入「历史更新」区块，其余历史说明继续保留</li>
+                            <li><strong>版本与文件名</strong>：正式发布「动荡坦克线上版本 v1.0 正式版本」，已部署至 Render 线上服务器，支持跨网络实时联机</li>
+                            <li><strong>操作模式切换</strong>：调节页新增「电脑端 / 手机端」操作模式切换，双端操作均可同步至联机对战</li>
+                            <li><strong>手机端操作</strong>：左下角小虚拟摇杆（多点触控、死区优化、顺手跟随）+ 右下角开火按钮；电脑端键鼠操作保持不变</li>
+                            <li><strong>全屏与横屏</strong>：调节页新增局内全屏功能，手机端局内自动全屏并支持横屏适配</li>
+                            <li><strong>精简皮肤</strong>：移除全部皮肤选项，界面更清爽</li>
+                            <li><strong>联机房间</strong>：创建/加入房间（4 位房间号）、AI 补位、1v1 / 2v2 / 三人乱斗 / 4人乱斗</li>
+                            <li><strong>战斗特效</strong>：子弹线条化 + 尾迹、爆炸 6 正方形 + 2 不规则三角形碎片、技能箱特效优化</li>
+                            <li><strong>死亡结算</strong>：坦克死亡后延迟 1.5 秒进入下一局，延迟期间动画持续显示</li>
                         </ul>
                     </div>
                     <div class="guide-section">
@@ -1627,18 +1701,16 @@ function showUpdateAnnouncement(data, v) {
 // ============================================================
 // v23：内置版本数据（服务器不可达时作为兜底）
 const LOCAL_VERSION_DATA = {
-    version: '23.0.0',
+    version: '1.0',
     updateTime: '2026-12-05',
     updateNotes: [
-        '文件与版本升级为「动荡坦克 v23.0.0 正式版本」',
-        '【界面】全面优化交互效果：新增子模式切换动画、联机面板、皮肤面板与按钮反馈',
-        '【模式】单人/双人/三人/四人整合为「本地模式」，点击后展开子模式；旁边新增「联机模式」',
-        '【联机】新增 server.js 服务器，公告改由服务器下发，联机版本开发中',
-        '【特效】坦克爆炸产生 6 个正方形 + 2 个不规则三角形破碎碎片',
-        '【地图】移除大地图/中地图，统一为经典地图 1100×700',
-        '【子弹】所有子弹线条化并添加尾迹',
-        '【技能箱】删除毒圈/浮游炮/龙血之刃/电磁/无敌，并优化全部技能箱特效与反馈',
-        '【皮肤】新增皮肤选项按钮'
+        '🎉 动荡坦克线上版本 v1.0 正式发布！',
+        '【升级】正式上线 Render 服务器，支持跨网络实时联机对战',
+        '【操作】新增操作模式切换：电脑端键鼠 / 手机端虚拟摇杆 + 开火键，双端同步联机',
+        '【手机】手机端摇杆顺手化优化（多点触控、死区、平滑跟随），左下摇杆 + 右下开火',
+        '【全屏】调节页新增局内全屏与手机横屏功能，手机端自动横屏适配',
+        '【精简】移除全部皮肤选项，界面更清爽',
+        '【联机】房间系统升级：创建/加入房间、AI 补位、1v1/2v2/三人乱斗/4人乱斗'
     ]
 };
 
@@ -1680,8 +1752,13 @@ const LOCAL_VERSION_DATA = {
 // ============================================================
 //  v22.0 正式版 · 全局配置
 // ============================================================
+// ★ v1.0：默认操作模式——触屏设备自动用手机端，否则电脑端
+const _DEFAULT_CONTROL = ('ontouchstart' in window || navigator.maxTouchPoints > 0) ? 'mobile' : 'pc';
 const DEFAULT_SETTINGS = {
     aiLevel: 0, quality: 2, fps: 60, skillCount: 4, mapSize: 0,
+    controlMode: _DEFAULT_CONTROL,   // ★ v1.0：pc / mobile
+    inGameFullscreen: false,         // ★ v1.0：局内自动全屏
+    landscapeOnMobile: true,         // ★ v1.0：手机端局内横屏
     skillWeights: {
         1:100, 2:100, 3:100, 4:100, 5:100, 9:100, 10:100,
         11:100, 12:100, 13:100, 14:100, 15:100, 16:100, 17:100, 18:100, 19:100,
@@ -1690,6 +1767,9 @@ const DEFAULT_SETTINGS = {
 };
 const SETTINGS = {
     aiLevel: 0, quality: 2, fps: 60, skillCount: 4, mapSize: 0,
+    controlMode: _DEFAULT_CONTROL,
+    inGameFullscreen: false,
+    landscapeOnMobile: true,
     skillWeights: Object.assign({}, DEFAULT_SETTINGS.skillWeights)
 };
 
@@ -1961,6 +2041,25 @@ bindOptionGroup('aiLevelGroup', 'aiLevel', v => parseInt(v));
 bindOptionGroup('qualityGroup', 'quality', v => parseInt(v));
 bindOptionGroup('fpsGroup', 'fps', v => parseInt(v));
 bindOptionGroup('skillCountGroup', 'skillCount', v => parseInt(v));
+// ★ v1.0：操作模式 / 局内全屏 / 手机横屏
+bindOptionGroup('controlModeGroup', 'controlMode', v => v);
+bindOptionGroup('ingameFullscreenGroup', 'inGameFullscreen', v => parseInt(v));
+bindOptionGroup('landscapeGroup', 'landscapeOnMobile', v => parseInt(v));
+(function bindControlModeUI() {
+    const g = document.getElementById('controlModeGroup');
+    if (g) g.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const s = document.getElementById('controlModeState');
+        if (s) s.textContent = b.dataset.value === 'mobile' ? '手机摇杆' : '电脑键鼠';
+        if (typeof refreshMobileControls === 'function') refreshMobileControls();
+    });
+    // 初始化 active 状态（默认自动检测的值）
+    setActiveBtn('controlModeGroup', SETTINGS.controlMode);
+    setActiveBtn('ingameFullscreenGroup', SETTINGS.inGameFullscreen ? 1 : 0);
+    setActiveBtn('landscapeGroup', SETTINGS.landscapeOnMobile ? 1 : 0);
+    const cs = document.getElementById('controlModeState');
+    if (cs) cs.textContent = SETTINGS.controlMode === 'mobile' ? '手机摇杆(自动)' : '电脑键鼠(自动)';
+})();
 
 (function buildSkillSliders() {
     const container = document.getElementById('skillSliders');
@@ -2014,14 +2113,23 @@ document.getElementById('btnConfigReset').addEventListener('click', () => {
     SETTINGS.fps = DEFAULT_SETTINGS.fps;
     SETTINGS.skillCount = DEFAULT_SETTINGS.skillCount;
     SETTINGS.mapSize = DEFAULT_SETTINGS.mapSize;   // ★ v19
+    SETTINGS.controlMode = DEFAULT_SETTINGS.controlMode;       // ★ v1.0
+    SETTINGS.inGameFullscreen = DEFAULT_SETTINGS.inGameFullscreen; // ★ v1.0
+    SETTINGS.landscapeOnMobile = DEFAULT_SETTINGS.landscapeOnMobile; // ★ v1.0
     SKILL_TYPES.forEach(t => SETTINGS.skillWeights[t] = DEFAULT_SETTINGS.skillWeights[t]);
     setActiveBtn('aiLevelGroup', DEFAULT_SETTINGS.aiLevel);
     setActiveBtn('qualityGroup', DEFAULT_SETTINGS.quality);
     setActiveBtn('fpsGroup', DEFAULT_SETTINGS.fps);
     setActiveBtn('skillCountGroup', DEFAULT_SETTINGS.skillCount);
     setActiveBtn('mapSizeGroup', DEFAULT_SETTINGS.mapSize);   // ★ v19
+    setActiveBtn('controlModeGroup', DEFAULT_SETTINGS.controlMode);       // ★ v1.0
+    setActiveBtn('ingameFullscreenGroup', DEFAULT_SETTINGS.inGameFullscreen ? 1 : 0); // ★ v1.0
+    setActiveBtn('landscapeGroup', DEFAULT_SETTINGS.landscapeOnMobile ? 1 : 0);       // ★ v1.0
     const ms = document.getElementById('mapSizeState');
     if (ms) ms.textContent = '经典 · 1100×700';
+    const cms = document.getElementById('controlModeState');
+    if (cms) cms.textContent = DEFAULT_SETTINGS.controlMode === 'mobile' ? '手机摇杆(自动)' : '电脑键鼠(自动)';
+    if (typeof refreshMobileControls === 'function') refreshMobileControls();
     syncSkillSliders();
 });
 
@@ -5407,10 +5515,15 @@ class Tank {
             this.poisonFieldSlow = 0; this.poisonBuffTimer = 0; this.poisonBuffElapsed = 0;
         }
 
-        if (this.isMouse) this.handleMouseControl(dt);
-        else if (this.isAI) {
+        // ★ v1.0：判断本机手机端操控的坦克（本地模式=玩家1；联机=本机座位）
+        const isMobileLocal = (typeof SETTINGS !== 'undefined' && SETTINGS.controlMode === 'mobile')
+            && (typeof isMobileControlledTank === 'function') && isMobileControlledTank(this);
+        if (this.isMouse && !isMobileLocal) this.handleMouseControl(dt);
+        else if (this.isAI && !isMobileLocal) {
             if (!this.ai) this.ai = new AIController(this);
             this.ai.update(dt, allTanks, powerUps);
+        } else if (isMobileLocal) {
+            this.handleMobileControl(dt);
         } else {
             // ★ v23 联机：远程座位使用网络输入（netInput），本地座位使用键盘
             const ni = this.netInput;
@@ -5646,6 +5759,30 @@ class Tank {
             this.input.up = false; this.input.down = false;
         }
         this.input.fire = isLeftMouseDown;
+    }
+    // ★ v1.0：手机端虚拟摇杆控制——摇杆方向即目标朝向，顺手化转向 + 前进
+    handleMobileControl(dt) {
+        const mi = (typeof MOBILE_INPUT !== 'undefined') ? MOBILE_INPUT : null;
+        if (!mi || !mi.active || mi.mag < 0.2) {
+            this.input.up = this.input.down = this.input.left = this.input.right = false;
+            this.input.fire = !!mi && mi.fire;
+            return;
+        }
+        const ta = mi.angle;
+        let ad = ta - this.angle;
+        while (ad > Math.PI) ad -= Math.PI * 2;
+        while (ad < -Math.PI) ad += Math.PI * 2;
+        const absAd = Math.abs(ad);
+        // 动态死区：转到位后停止微调，避免抖动；推动越强转向越积极
+        const steerDead = 0.06 + (1 - mi.mag) * 0.08;
+        if (absAd > steerDead) {
+            if (ad > 0) { this.input.right = true; this.input.left = false; }
+            else { this.input.left = true; this.input.right = false; }
+        } else { this.input.left = this.input.right = false; }
+        // 前进：摇杆推动即前进；朝向偏差过大时先转向不前进，更顺手
+        if (absAd < Math.PI * 0.55) { this.input.up = true; this.input.down = false; }
+        else { this.input.up = false; this.input.down = false; }
+        this.input.fire = !!mi.fire;
     }
     checkWallCollision(nx,ny) {
         const p=this.size/2;
@@ -8499,7 +8636,6 @@ let currentMainMode = 'local';
 const subModeTabs = document.getElementById('localSubModes');
 const localModeDetail = document.getElementById('localModeDetail');
 const onlinePanel = document.getElementById('onlinePanel');
-const skinPanel = document.getElementById('skinPanel');
 function setMainMode(group) {
     currentMainMode = group;
     document.querySelectorAll('#mainModeTabs .mode-tab').forEach(t => t.classList.toggle('active', t.dataset.group === group));
@@ -8507,11 +8643,10 @@ function setMainMode(group) {
     if (subModeTabs) subModeTabs.classList.toggle('hidden', !isLocal);
     if (localModeDetail) localModeDetail.classList.toggle('hidden', !isLocal);
     if (onlinePanel) onlinePanel.classList.toggle('hidden', isLocal);
-    if (skinPanel) skinPanel.classList.add('hidden');
     const startBtn = document.getElementById('btnStart');
     if (startBtn) {
         startBtn.disabled = !isLocal;
-        startBtn.textContent = isLocal ? '▶ 开始游戏' : '🚧 联机开发中';
+        startBtn.textContent = isLocal ? '▶ 开始游戏' : '🌐 使用联机房间';
         startBtn.style.opacity = isLocal ? '' : '0.55';
         startBtn.style.cursor = isLocal ? '' : 'not-allowed';
     }
@@ -8531,54 +8666,7 @@ if (subModeTabs) {
         });
     });
 }
-// ★ v23：皮肤面板（选项按钮）
-const SKINS = [
-    { id: 'classic', name: '经典绿', color: '#4CAF50' },
-    { id: 'crimson', name: '烈焰红', color: '#F44336' },
-    { id: 'ocean', name: '深海蓝', color: '#2196F3' },
-    { id: 'gold', name: '荣耀金', color: '#FFC107' },
-    { id: 'violet', name: '暗夜紫', color: '#9C27B0' },
-    { id: 'cyan', name: '冰川青', color: '#00BCD4' },
-    { id: 'orange', name: '熔岩橙', color: '#FF7043' },
-    { id: 'silver', name: '星际银', color: '#9E9E9E' }
-];
-let selectedSkin = 'classic';
-(function buildSkinPanel() {
-    const grid = document.getElementById('skinGrid');
-    if (!grid) return;
-    SKINS.forEach(skin => {
-        const card = document.createElement('button');
-        card.className = 'skin-card' + (skin.id === selectedSkin ? ' selected' : '');
-        card.dataset.skin = skin.id;
-        card.innerHTML = '<span class="skin-swatch" style="background:' + skin.color + '"></span>' +
-                         '<span class="skin-name">' + skin.name + '</span>';
-        card.addEventListener('click', () => {
-            selectedSkin = skin.id;
-            grid.querySelectorAll('.skin-card').forEach(c => c.classList.remove('selected'));
-            card.classList.add('selected');
-            try { localStorage.setItem('tankSkin', skin.id); } catch (e) {}
-        });
-        grid.appendChild(card);
-    });
-})();
-const btnSkin = document.getElementById('btnSkin');
-if (btnSkin) {
-    btnSkin.addEventListener('click', () => {
-        const show = skinPanel.classList.contains('hidden');
-        // 隐藏其他面板
-        if (subModeTabs) subModeTabs.classList.add('hidden');
-        if (localModeDetail) localModeDetail.classList.add('hidden');
-        if (onlinePanel) onlinePanel.classList.add('hidden');
-        skinPanel.classList.toggle('hidden', !show);
-    });
-}
-// 皮肤选择持久化读取
-try {
-    const savedSkin = localStorage.getItem('tankSkin');
-    if (savedSkin && SKINS.some(s => s.id === savedSkin)) selectedSkin = savedSkin;
-} catch (e) {}
-// 从皮肤面板返回：点击任一主模式即恢复
-// ★ v23：检测 server.js 服务器状态（联机模式面板）
+// ★ v1.0：检测 server.js 服务器状态（联机模式面板）
 async function checkServerStatus() {
     const badge = document.getElementById('serverStatusBadge');
     const addr = document.getElementById('serverAddress');
@@ -8586,7 +8674,7 @@ async function checkServerStatus() {
     if (addr) addr.textContent = (location.protocol === 'file:') ? 'file://（未启用服务器）' : (location.host || 'localhost:8080');
     if (!badge) return;
     if (location.protocol === 'file:') {
-        badge.textContent = '未连接 · 请用 node server.js 启动';
+        badge.textContent = '未连接 · 请访问线上地址';
         badge.className = 'online-status-badge offline';
         return;
     }
@@ -8594,11 +8682,11 @@ async function checkServerStatus() {
         const r = await fetch('/api/status?t=' + Date.now(), { cache: 'no-store' });
         if (!r.ok) throw new Error('http ' + r.status);
         const info = await r.json();
-        badge.textContent = '在线 · 服务器运行中';
+        badge.textContent = '在线 · 线上服务器运行中';
         badge.className = 'online-status-badge online';
         if (cnt) cnt.textContent = String(info.onlinePlayers != null ? info.onlinePlayers : 0);
     } catch (e) {
-        badge.textContent = '离线 · 请用 node server.js 启动';
+        badge.textContent = '离线 · 服务器暂不可用';
         badge.className = 'online-status-badge offline';
     }
 }
@@ -8986,7 +9074,6 @@ function netStartGame() {
     startScreen.classList.add('hidden');
     configScreen.classList.add('hidden');
     guideScreen.classList.add('hidden');
-    skinPanel.classList.add('hidden');
     settingsBtn.classList.remove('hidden');
     NET.active = true;
     NET.remoteInputs = {};
@@ -9208,6 +9295,17 @@ requestAnimationFrame(netHostBroadcastLoop);
 // ---------- 联机输入采集（玩家控制自己座位对应的坦克） ----------
 function netUpdateLocalInput() {
     if (!NET.active) return;
+    // ★ v1.0：手机端——上报摇杆方向角度 + 前进 + 开火（主机据此直接转向/移动）
+    if (SETTINGS.controlMode === 'mobile' && typeof MOBILE_INPUT !== 'undefined' && MOBILE_INPUT.active) {
+        const pushing = MOBILE_INPUT.mag >= 0.2;
+        NET.input.up = pushing;
+        NET.input.down = false;
+        NET.input.left = false; NET.input.right = false;
+        NET.input.fire = !!MOBILE_INPUT.fire;
+        NET.input.angle = pushing ? MOBILE_INPUT.angle : null;
+        return;
+    }
+    // 电脑端：原有键盘 / 鼠标逻辑
     NET.input.up = !!keys['KeyW'];
     NET.input.down = !!keys['KeyS'];
     NET.input.left = !!keys['KeyA'];
@@ -9238,6 +9336,176 @@ if (_netNextBtn) {
         }
     });
 });
+</script>
+
+<script>
+// ============================================================
+//  ★ v1.0：手机端操作模块（虚拟摇杆 + 开火 + 全屏横屏）
+// ============================================================
+const MOBILE_INPUT = { active:false, angle:0, mag:0, fire:false, x:0, y:0 };
+
+// 该坦克是否由本机手机摇杆操控：本地模式=玩家1；联机模式=本机座位坦克
+function isMobileControlledTank(tank) {
+    if (typeof SETTINGS === 'undefined' || SETTINGS.controlMode !== 'mobile') return false;
+    if (typeof NET !== 'undefined' && NET.active && NET.seat) {
+        const idx = NET.seat - 1;
+        return [player1, player2, player3, player4][idx] === tank;
+    }
+    return tank === player1;
+}
+
+(function initMobileControls() {
+    const wrap = document.getElementById('mobileControls');
+    const joy = document.getElementById('mobileJoystick');
+    const knob = document.getElementById('joyKnob');
+    const fireBtn = document.getElementById('mobileFire');
+    if (!wrap || !joy || !knob || !fireBtn) return;
+
+    const R = 46;            // 摇杆最大半径(px)
+    const DEAD = 0.16;       // 死区比例
+    let joyPointer = null;   // 摇杆 pointerId
+    let firePointer = null;  // 开火 pointerId
+
+    function updateKnob(dx, dy) {
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(dist, R);
+        const nx = dist > 0 ? dx / dist : 0;
+        const ny = dist > 0 ? dy / dist : 0;
+        knob.style.transform = 'translate(' + (nx * clamped) + 'px,' + (ny * clamped) + 'px)';
+        MOBILE_INPUT.x = nx; MOBILE_INPUT.y = ny;
+        MOBILE_INPUT.mag = Math.min(1, dist / R);
+        MOBILE_INPUT.angle = Math.atan2(dy, dx);
+    }
+    function resetJoy() {
+        joyPointer = null;
+        knob.style.transform = 'translate(0,0)';
+        MOBILE_INPUT.x = 0; MOBILE_INPUT.y = 0; MOBILE_INPUT.mag = 0;
+    }
+    function joyCenter() {
+        const r = joy.getBoundingClientRect();
+        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    }
+
+    joy.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        joyPointer = e.pointerId;
+        try { joy.setPointerCapture(e.pointerId); } catch (err) {}
+        const c = joyCenter();
+        updateKnob(e.clientX - c.cx, e.clientY - c.cy);
+    });
+    joy.addEventListener('pointermove', e => {
+        if (e.pointerId !== joyPointer) return;
+        e.preventDefault();
+        const c = joyCenter();
+        updateKnob(e.clientX - c.cx, e.clientY - c.cy);
+    });
+    const endJoy = e => { if (e.pointerId === joyPointer) resetJoy(); };
+    joy.addEventListener('pointerup', endJoy);
+    joy.addEventListener('pointercancel', endJoy);
+    joy.addEventListener('lostpointercapture', endJoy);
+
+    fireBtn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        firePointer = e.pointerId;
+        try { fireBtn.setPointerCapture(e.pointerId); } catch (err) {}
+        MOBILE_INPUT.fire = true;
+        fireBtn.classList.add('firing');
+    });
+    const endFire = e => {
+        if (e.pointerId === firePointer) {
+            firePointer = null; MOBILE_INPUT.fire = false; fireBtn.classList.remove('firing');
+        }
+    };
+    fireBtn.addEventListener('pointerup', endFire);
+    fireBtn.addEventListener('pointercancel', endFire);
+    fireBtn.addEventListener('lostpointercapture', endFire);
+
+    // 暴露开关：进入对局时由 showMobileControls 调用
+    window.__setMobileActive = on => {
+        MOBILE_INPUT.active = !!on;
+        if (!on) { resetJoy(); MOBILE_INPUT.fire = false; fireBtn.classList.remove('firing'); }
+    };
+})();
+
+// 显示/隐藏手机控件：仅手机模式 + 对局中显示
+function refreshMobileControls() {
+    const wrap = document.getElementById('mobileControls');
+    if (!wrap) return;
+    const inGame = typeof gameRunning !== 'undefined' && gameRunning;
+    const show = SETTINGS.controlMode === 'mobile' && inGame;
+    wrap.classList.toggle('hidden', !show);
+    if (typeof window.__setMobileActive === 'function') window.__setMobileActive(show);
+    const fsExit = document.getElementById('mobileFsExit');
+    if (fsExit) fsExit.classList.toggle('show', show && !!document.fullscreenElement);
+}
+
+// ============================================================
+//  ★ v1.0：全屏 + 手机横屏
+// ============================================================
+function isMobileDevice() {
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) ||
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+async function enterGameFullscreen() {
+    if (document.fullscreenElement) return;
+    const el = document.documentElement;
+    try {
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+    } catch (e) {}
+    // 手机端尝试锁定横屏
+    try {
+        if (SETTINGS.landscapeOnMobile && isMobileDevice() && screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+        }
+    } catch (e) {}
+    refreshMobileControls();
+}
+async function exitGameFullscreen() {
+    try {
+        if (document.fullscreenElement) {
+            const p = document.exitFullscreen ? document.exitFullscreen() :
+                      (document.webkitExitFullscreen && document.webkitExitFullscreen());
+            if (p && p.catch) await p.catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+    } catch (e) {}
+    refreshMobileControls();
+}
+document.addEventListener('fullscreenchange', refreshMobileControls);
+const _fsExitBtn = document.getElementById('mobileFsExit');
+if (_fsExitBtn) _fsExitBtn.addEventListener('click', exitGameFullscreen);
+
+// 包装 initGame：开局后按配置进入全屏 + 刷新摇杆
+const _v1_origInitGame = (typeof initGame === 'function') ? initGame : null;
+if (_v1_origInitGame) {
+    window.initGame = function () {
+        const r = _v1_origInitGame.apply(this, arguments);
+        setTimeout(() => {
+            refreshMobileControls();
+            if (SETTINGS.inGameFullscreen) enterGameFullscreen();
+        }, 60);
+        return r;
+    };
+}
+// 返回菜单时收起摇杆并退出全屏
+['backToMenuBtn','resultBackMenuBtn','quitGameBtn'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => {
+        setTimeout(() => { refreshMobileControls(); exitGameFullscreen(); }, 30);
+    });
+});
+
+// 手机端画面尺寸自适应：横屏全屏时把游戏区缩放铺满屏幕
+function applyMobileViewport() {
+    const inFs = !!document.fullscreenElement && SETTINGS.controlMode === 'mobile';
+    document.body.classList.toggle('mobile-fullscreen', inFs);
+    const portrait = inFs && window.innerHeight > window.innerWidth;
+    document.body.classList.toggle('portrait-hint', portrait);
+}
+document.addEventListener('fullscreenchange', applyMobileViewport);
+window.addEventListener('resize', applyMobileViewport);
+window.addEventListener('orientationchange', () => setTimeout(applyMobileViewport, 200));
 </script>
 
 </body>
