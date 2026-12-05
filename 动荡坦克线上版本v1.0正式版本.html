@@ -166,7 +166,7 @@ body.dark #settingsBtn:hover { background: #1e293b; border-color: #60a5fa; color
 .game-area {
     position: relative; background: var(--bg-soft);
     display: flex; justify-content: center; align-items: center;
-    height: 910px; overflow: hidden;
+    height: 640px; overflow: hidden;
     transition: background .25s;
 }
 canvas { display: block; background: var(--bg-panel); cursor: crosshair; }
@@ -179,10 +179,18 @@ canvas { display: block; background: var(--bg-panel); cursor: crosshair; }
     -webkit-user-select: none; user-select: none;
 }
 .mobile-controls.hidden { display: none; }
+/* 全屏触摸层：手指在任意位置按下都能唤出跟随式摇杆 */
+.joy-touch-layer { position: absolute; inset: 0; z-index: 1; pointer-events: auto; touch-action: none; }
 .mobile-joystick {
     position: absolute; left: 26px; bottom: 26px;
     width: 132px; height: 132px;
-    pointer-events: auto; touch-action: none;
+    pointer-events: none; touch-action: none; z-index: 2;
+    transition: left .28s ease, top .28s ease;
+}
+.mobile-joystick.following { transition: none; }
+.mobile-joystick.locked .joy-ring {
+    border-color: rgba(59,130,246,.95);
+    box-shadow: 0 0 0 8px rgba(59,130,246,.22), inset 0 0 22px rgba(59,130,246,.28);
 }
 .joy-ring {
     position: absolute; inset: 0; border-radius: 50%;
@@ -207,7 +215,7 @@ canvas { display: block; background: var(--bg-panel); cursor: crosshair; }
 .mobile-fire {
     position: absolute; right: 30px; bottom: 30px;
     width: 104px; height: 104px; border-radius: 50%;
-    pointer-events: auto; touch-action: none;
+    pointer-events: auto; touch-action: none; z-index: 3;
     background: radial-gradient(circle at 35% 30%, #ff8a80, #e53935);
     border: 3px solid #ffc1b8; color: #fff;
     font-size: 34px; line-height: 1;
@@ -220,7 +228,7 @@ canvas { display: block; background: var(--bg-panel); cursor: crosshair; }
 .mobile-fs-exit {
     position: absolute; right: 18px; top: 18px;
     width: 40px; height: 40px; border-radius: 10px;
-    pointer-events: auto; touch-action: none;
+    pointer-events: auto; touch-action: none; z-index: 4;
     background: rgba(15,23,42,.55); color: #fff; border: 1px solid rgba(255,255,255,.25);
     font-size: 18px; display: none;
 }
@@ -234,20 +242,21 @@ body.dark .mobile-fs-exit { background: rgba(0,0,0,.55); }
 }
 /* ★ v1.0：手机端局内全屏——铺满屏幕、横屏适配 */
 body.mobile-fullscreen, body.mobile-fullscreen * { touch-action: manipulation; }
-body.mobile-fullscreen { overflow: hidden; background: #000; }
+body.mobile-fullscreen { overflow: hidden; background: var(--bg-page); }
 body.mobile-fullscreen .game-wrapper {
     width: 100vw; height: 100vh; border-radius: 0; border: none;
-    box-shadow: none; display: flex; flex-direction: column;
+    box-shadow: none; display: flex; flex-direction: column; zoom: 1 !important;
 }
 body.mobile-fullscreen .top-bar,
 body.mobile-fullscreen .bottom-panel { display: none !important; }
 body.mobile-fullscreen .game-area {
     flex: 1; height: auto; width: 100vw;
     display: flex; align-items: center; justify-content: center;
+    background: var(--bg-panel);
 }
 body.mobile-fullscreen #gameCanvas {
     width: 100vw; height: 100vh;
-    object-fit: contain;
+    object-fit: fill;
 }
 /* 竖屏时提示旋转（仅手机全屏） */
 body.mobile-fullscreen.portrait-hint::after {
@@ -1270,11 +1279,12 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
     </div>
 
     <div class="game-area">
-        <canvas id="gameCanvas" width="1100" height="700"></canvas>
+        <canvas id="gameCanvas" width="1000" height="600"></canvas>
         <div class="kill-feed" id="killFeed"></div>
 
         <!-- ★ v1.0：手机端虚拟摇杆 + 开火键 -->
         <div class="mobile-controls hidden" id="mobileControls">
+            <div class="joy-touch-layer" id="joyTouchLayer"></div>
             <div class="mobile-joystick" id="mobileJoystick">
                 <div class="joy-ring"></div>
                 <div class="joy-knob" id="joyKnob"></div>
@@ -1428,9 +1438,9 @@ body.dark .skill-slider-row .skill-val { color: #93c5fd; }
                     </div>
                     <div class="config-block">
                         <div class="config-block-head"><span>🗺️</span> 地图大小
-                            <span class="cb-actions"><span class="fs-state" id="mapSizeState">经典 · 1100×700</span></span>
+                            <span class="cb-actions"><span class="fs-state" id="mapSizeState">经典 · 1000×600</span></span>
                         </div>
-                        <p class="detail-hint">v23 起统一为经典地图 1100×700，已移除大地图 / 中地图档位</p>
+                        <p class="detail-hint">统一为经典地图 1000×600，已移除大地图 / 中地图档位</p>
                     </div>
                     <div class="config-block">
                         <div class="config-block-head"><span>🤖</span> AI 强度</div>
@@ -1704,7 +1714,10 @@ const LOCAL_VERSION_DATA = {
     version: '1.0',
     updateTime: '2026-12-05',
     updateNotes: [
-        '🎉 动荡坦克线上版本 v1.0 正式发布！',
+        '🎉 动荡坦克线上版本 v1.0 更新',
+        '【全屏】修复全屏模式黑色遮挡，画面完整铺满屏幕',
+        '【地图】经典地图调整为 1000×600',
+        '【摇杆】手机端摇杆改为跟随式：按住跟随手指→0.1s固定→1s锁定不移动，松开后自动回归原位',
         '【升级】正式上线 Render 服务器，支持跨网络实时联机对战',
         '【操作】新增操作模式切换：电脑端键鼠 / 手机端虚拟摇杆 + 开火键，双端同步联机',
         '【手机】手机端摇杆顺手化优化（多点触控、死区、平滑跟随），左下摇杆 + 右下开火',
@@ -2126,7 +2139,7 @@ document.getElementById('btnConfigReset').addEventListener('click', () => {
     setActiveBtn('ingameFullscreenGroup', DEFAULT_SETTINGS.inGameFullscreen ? 1 : 0); // ★ v1.0
     setActiveBtn('landscapeGroup', DEFAULT_SETTINGS.landscapeOnMobile ? 1 : 0);       // ★ v1.0
     const ms = document.getElementById('mapSizeState');
-    if (ms) ms.textContent = '经典 · 1100×700';
+    if (ms) ms.textContent = '经典 · 1000×600';
     const cms = document.getElementById('controlModeState');
     if (cms) cms.textContent = DEFAULT_SETTINGS.controlMode === 'mobile' ? '手机摇杆(自动)' : '电脑键鼠(自动)';
     if (typeof refreshMobileControls === 'function') refreshMobileControls();
@@ -2414,10 +2427,10 @@ const maps = [
       {x:238,y:560,w:18,h:112},
       {x:1144,y:560,w:18,h:112} ]
 ];
-// ★ v23：统一为经典地图 1100×700（已移除大地图 / 中地图档位）。地图数据以 1400×910 为基准按比例映射
+// ★ 线上版：统一为经典地图 1000×600（已移除大地图 / 中地图档位）。地图数据以 1400×910 为基准按比例映射
 const MAP_BASE_W = 1400, MAP_BASE_H = 910;
 function getMapDims() {
-    return [1100, 700];
+    return [1000, 600];
 }
 function applyMapSize() {
     const [w, h] = getMapDims();
@@ -9311,7 +9324,7 @@ function netUpdateLocalInput() {
     NET.input.left = !!keys['KeyA'];
     NET.input.right = !!keys['KeyD'];
     NET.input.fire = !!keys['Space'];
-    NET.input.angle = (typeof mouseInCanvas !== 'undefined' && mouseInCanvas) ? Math.atan2(mouseY - 350, mouseX - 550) : null;
+    NET.input.angle = (typeof mouseInCanvas !== 'undefined' && mouseInCanvas) ? Math.atan2(mouseY - 300, mouseX - 500) : null;
 }
 // 客户端：把本地输入应用到自己座位对应坦克（用于客户端本地预览，真实判定在主机）
 setInterval(() => { if (NET.active && NET.role==='client') netUpdateLocalInput(); }, 16);
@@ -9356,54 +9369,124 @@ function isMobileControlledTank(tank) {
 
 (function initMobileControls() {
     const wrap = document.getElementById('mobileControls');
+    const layer = document.getElementById('joyTouchLayer');
     const joy = document.getElementById('mobileJoystick');
     const knob = document.getElementById('joyKnob');
     const fireBtn = document.getElementById('mobileFire');
     if (!wrap || !joy || !knob || !fireBtn) return;
 
-    const R = 46;            // 摇杆最大半径(px)
-    const DEAD = 0.16;       // 死区比例
-    let joyPointer = null;   // 摇杆 pointerId
-    let firePointer = null;  // 开火 pointerId
+    const R = 46;   // 摇杆最大半径(px)
+    // ★ 跟随式摇杆时间阈值(ms)：按住 0.1s 内底座跟随手指 → 0.1s 后固定 → 再长按 1s 后锁定不动；
+    //   短按(<0.1s)松开 0.2s 后回归原位；固定后松开 0.5s 后回归原位
+    const T_FOLLOW = 100, T_LOCK = 1000, T_QUICK = 200, T_FIXED = 500;
 
-    function updateKnob(dx, dy) {
+    let joyPointer = null, firePointer = null;
+    let pressing = false, baseFixed = false, baseLocked = false;
+    let pressStart = 0;
+    let base = { x: 0, y: 0 };                       // 底座中心（视口坐标）
+    let orig = { left: 26, top: 0, w: 132, h: 132 };  // 原本位置（相对容器）
+    let fixedTimer = null, lockTimer = null, returnTimer = null;
+
+    function clearTimers() {
+        clearTimeout(fixedTimer); clearTimeout(lockTimer); clearTimeout(returnTimer);
+        fixedTimer = lockTimer = returnTimer = null;
+    }
+    function clearMoveInput() { MOBILE_INPUT.x = 0; MOBILE_INPUT.y = 0; MOBILE_INPUT.mag = 0; }
+    function setKnob(dx, dy) {
         const dist = Math.hypot(dx, dy);
         const clamped = Math.min(dist, R);
-        const nx = dist > 0 ? dx / dist : 0;
-        const ny = dist > 0 ? dy / dist : 0;
+        const nx = dist > 0 ? dx / dist : 0, ny = dist > 0 ? dy / dist : 0;
         knob.style.transform = 'translate(' + (nx * clamped) + 'px,' + (ny * clamped) + 'px)';
         MOBILE_INPUT.x = nx; MOBILE_INPUT.y = ny;
         MOBILE_INPUT.mag = Math.min(1, dist / R);
         MOBILE_INPUT.angle = Math.atan2(dy, dx);
     }
-    function resetJoy() {
-        joyPointer = null;
-        knob.style.transform = 'translate(0,0)';
-        MOBILE_INPUT.x = 0; MOBILE_INPUT.y = 0; MOBILE_INPUT.mag = 0;
+    // 记录摇杆原本位置（控件显示后才有实际尺寸）
+    function captureOrig() {
+        joy.style.left = ''; joy.style.top = '';
+        joy.classList.remove('following', 'locked');
+        const ar = wrap.getBoundingClientRect(), jr = joy.getBoundingClientRect();
+        orig = { left: jr.left - ar.left, top: jr.top - ar.top, w: jr.width, h: jr.height };
     }
-    function joyCenter() {
-        const r = joy.getBoundingClientRect();
-        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    // 把底座移动到手指位置（视口坐标）
+    function setBase(clientX, clientY) {
+        const ar = wrap.getBoundingClientRect();
+        base.x = clientX; base.y = clientY;
+        joy.style.left = (clientX - ar.left - orig.w / 2) + 'px';
+        joy.style.top = (clientY - ar.top - orig.h / 2) + 'px';
+    }
+    // 回归原本位置
+    function returnToOrig(immediate) {
+        clearTimers();
+        pressing = false; joyPointer = null;
+        baseFixed = false; baseLocked = false;
+        joy.classList.remove('locked');
+        if (immediate) joy.classList.add('following');   // 立即复位，无动画
+        else joy.classList.remove('following');          // 平滑回归
+        joy.style.left = orig.left + 'px';
+        joy.style.top = orig.top + 'px';
+        if (immediate) setTimeout(() => joy.classList.remove('following'), 60);
+        setKnob(0, 0); clearMoveInput();
     }
 
-    joy.addEventListener('pointerdown', e => {
+    function onJoyDown(e) {
+        if (joyPointer !== null) return;
+        if (e.target.closest && (e.target.closest('#mobileFire') || e.target.closest('#mobileFsExit'))) return;
         e.preventDefault();
         joyPointer = e.pointerId;
-        try { joy.setPointerCapture(e.pointerId); } catch (err) {}
-        const c = joyCenter();
-        updateKnob(e.clientX - c.cx, e.clientY - c.cy);
-    });
-    joy.addEventListener('pointermove', e => {
+        try { (layer || wrap).setPointerCapture(e.pointerId); } catch (err) {}
+        clearTimers();
+        pressing = true; baseFixed = false; baseLocked = false;
+        pressStart = performance.now();
+        joy.classList.remove('locked'); joy.classList.add('following'); // 拖动跟手，关闭过渡
+        setBase(e.clientX, e.clientY);
+        setKnob(0, 0);
+        // 0.1s 后底座固定（停止跟随手指），此后手指移动改为控制 knob 方向/力度
+        fixedTimer = setTimeout(() => {
+            if (!pressing) return;
+            baseFixed = true;
+            joy.classList.remove('following');
+            // 再继续长按约 1s → 彻底锁定，底座与摇杆都不再移动
+            lockTimer = setTimeout(() => {
+                if (!pressing) return;
+                baseLocked = true;
+                joy.classList.add('locked');
+            }, T_LOCK);
+        }, T_FOLLOW);
+    }
+    function onJoyMove(e) {
+        if (e.pointerId !== joyPointer || !pressing) return;
+        e.preventDefault();
+        if (!baseFixed) {
+            // 跟随阶段：底座跟随手指移动
+            setBase(e.clientX, e.clientY);
+            setKnob(0, 0);
+        } else if (!baseLocked) {
+            // 固定阶段：底座不动，knob 相对底座移动产生方向/力度
+            setKnob(e.clientX - base.x, e.clientY - base.y);
+        }
+        // 锁定阶段：不响应移动
+    }
+    function onJoyUp(e) {
         if (e.pointerId !== joyPointer) return;
         e.preventDefault();
-        const c = joyCenter();
-        updateKnob(e.clientX - c.cx, e.clientY - c.cy);
-    });
-    const endJoy = e => { if (e.pointerId === joyPointer) resetJoy(); };
-    joy.addEventListener('pointerup', endJoy);
-    joy.addEventListener('pointercancel', endJoy);
-    joy.addEventListener('lostpointercapture', endJoy);
+        const held = performance.now() - pressStart;
+        clearTimers();
+        pressing = false; joyPointer = null;
+        joy.classList.remove('following');
+        setKnob(0, 0); clearMoveInput();
+        // 短按(<0.1s)松开 0.2s 后回归；固定后松开 0.5s 后回归
+        returnTimer = setTimeout(() => returnToOrig(false), held < T_FOLLOW ? T_QUICK : T_FIXED);
+    }
 
+    const touchTarget = layer || wrap;
+    touchTarget.addEventListener('pointerdown', onJoyDown);
+    touchTarget.addEventListener('pointermove', onJoyMove);
+    touchTarget.addEventListener('pointerup', onJoyUp);
+    touchTarget.addEventListener('pointercancel', onJoyUp);
+    touchTarget.addEventListener('lostpointercapture', onJoyUp);
+
+    // 开火按钮（独立 pointerId，与摇杆可多点并存）
     fireBtn.addEventListener('pointerdown', e => {
         e.preventDefault();
         firePointer = e.pointerId;
@@ -9420,11 +9503,22 @@ function isMobileControlledTank(tank) {
     fireBtn.addEventListener('pointercancel', endFire);
     fireBtn.addEventListener('lostpointercapture', endFire);
 
-    // 暴露开关：进入对局时由 showMobileControls 调用
+    // 暴露开关：进入对局时由 refreshMobileControls 调用
     window.__setMobileActive = on => {
+        const was = MOBILE_INPUT.active;
         MOBILE_INPUT.active = !!on;
-        if (!on) { resetJoy(); MOBILE_INPUT.fire = false; fireBtn.classList.remove('firing'); }
+        if (!on) {
+            clearTimers(); pressing = false; joyPointer = null; firePointer = null;
+            MOBILE_INPUT.fire = false; fireBtn.classList.remove('firing');
+            returnToOrig(true);
+        } else if (!was) {
+            captureOrig();   // 首次显示时以当前 CSS 位置作为“原本位置”
+        }
     };
+    // 尺寸/朝向变化时，若摇杆处于原位则重新校准
+    function recalibrate() { if (!pressing && !baseFixed) captureOrig(); }
+    window.addEventListener('resize', recalibrate);
+    window.addEventListener('orientationchange', () => setTimeout(recalibrate, 250));
 })();
 
 // 显示/隐藏手机控件：仅手机模式 + 对局中显示
