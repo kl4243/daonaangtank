@@ -142,13 +142,7 @@ function genId() { return crypto.randomBytes(4).toString('hex'); }
 
 function wsSend(sock, obj) {
     if (!sock || sock.destroyed) return;
-    const payload = Buffer.from(JSON.stringify(obj), 'utf8');
-    const len = payload.length;
-    let header;
-    if (len < 126) header = Buffer.from([0x81, len]);
-    else if (len < 65536) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2); }
-    else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
-    try { sock.write(Buffer.concat([header, payload])); } catch (e) {}
+    wsSendFrame(sock, 0x1, Buffer.from(JSON.stringify(obj), 'utf8'));
 }
 function roomBroadcast(room, obj, exceptSock) {
     if (!room) return;
@@ -205,22 +199,67 @@ function leaveRoom(sock) {
     broadcastPlayers(room);
 }
 
-function handleWsFrame(sock, data) {
-    if (data.length < 2) return;
-    const opcode = data[0] & 0x0f;
-    if (opcode === 0x8) { leaveRoom(sock); try { sock.end(); } catch (e) {} return; }
-    let len = data[1] & 0x7f, offset = 2;
-    if (len === 126) { len = data.readUInt16BE(2); offset = 4; }
-    else if (len === 127) { len = Number(data.readBigUInt64BE(2)); offset = 10; }
-    const masked = (data[1] & 0x80) !== 0;
-    if (!masked) return;
-    const mask = data.slice(offset, offset + 4); offset += 4;
-    const payload = Buffer.from(data.slice(offset, offset + len));
-    for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
-    if (opcode !== 0x1) return;
-    let msg;
-    try { msg = JSON.parse(payload.toString('utf8')); } catch (e) { return; }
-    handleMessage(sock, msg);
+// 发送一个 WebSocket 帧（opcode: 0x1 文本 / 0x8 关闭 / 0xA PONG）
+function wsSendFrame(sock, opcode, payload) {
+    if (!sock || sock.destroyed) return;
+    const len = payload.length;
+    let header;
+    if (len < 126) header = Buffer.from([0x80 | opcode, len]);
+    else if (len < 65536) { header = Buffer.alloc(4); header[0] = 0x80 | opcode; header[1] = 126; header.writeUInt16BE(len, 2); }
+    else { header = Buffer.alloc(10); header[0] = 0x80 | opcode; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
+    try { sock.write(Buffer.concat([header, payload])); } catch (e) {}
+}
+
+// ★ 修复：完整处理 WebSocket 分帧。
+//   1) TCP 数据块 ≠ 完整帧，必须先拼包；
+//   2) 大消息可能被拆成 FIN=0 的首帧 + 若干 continuation 帧（0x0），
+//      旧实现逐块 JSON.parse，5KB+ 的快照必然解析失败被丢弃，
+//      表现为「房主动、访客画面不动」。这里按 FIN/opcode 正确重组消息。
+function handleWsData(sock, chunk) {
+    sock._wsBuf = sock._wsBuf && sock._wsBuf.length ? Buffer.concat([sock._wsBuf, chunk]) : chunk;
+    if (sock._wsBuf.length > 8 * 1024 * 1024) { try { sock.destroy(); } catch (e) {} return; }
+    if (!sock._wsFrag) sock._wsFrag = [];
+
+    while (!sock.destroyed) {
+        const buf = sock._wsBuf;
+        if (buf.length < 2) return;
+        const fin = (buf[0] & 0x80) !== 0;
+        const opcode = buf[0] & 0x0f;
+        let len = buf[1] & 0x7f, offset = 2;
+        if (len === 126) {
+            if (buf.length < 4) return;
+            len = buf.readUInt16BE(2); offset = 4;
+        } else if (len === 127) {
+            if (buf.length < 10) return;
+            len = Number(buf.readBigUInt64BE(2)); offset = 10;
+        }
+        const masked = (buf[1] & 0x80) !== 0;
+        const total = offset + (masked ? 4 : 0) + len;
+        if (buf.length < total) return;
+
+        const mask = masked ? buf.slice(offset, offset + 4) : null;
+        const payload = Buffer.from(buf.slice(offset + (masked ? 4 : 0), total));
+        if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
+        sock._wsBuf = buf.slice(total);
+
+        // 控制帧
+        if (opcode === 0x8) { leaveRoom(sock); try { sock.end(); } catch (e) {} return; }
+        if (opcode === 0x9) { wsSendFrame(sock, 0xA, payload); continue; }
+        if (opcode === 0xA) continue;
+
+        // 数据帧：0x1 起始 / 0x0 续帧
+        if (opcode === 0x1) sock._wsFrag = [payload];
+        else if (opcode === 0x0) sock._wsFrag.push(payload);
+        else continue;
+
+        if (!fin) continue;              // 等后续 continuation 帧
+        const full = sock._wsFrag.length === 1 ? sock._wsFrag[0] : Buffer.concat(sock._wsFrag);
+        sock._wsFrag = [];
+        let msg;
+        try { msg = JSON.parse(full.toString('utf8')); } catch (e) { continue; }
+        handleMessage(sock, msg);
+        if (sock.destroyed) return;
+    }
 }
 
 function handleMessage(sock, msg) {
@@ -345,34 +384,9 @@ function handleUpgrade(req, socket) {
         'Connection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n'
     );
     wsSend(socket, { t: 'welcome', msg: '动荡坦克线上版本 v1.0 联机服务器', online: totalOnline() });
-    // ★ 修复：TCP 数据块不等于一个完整 WebSocket 帧。
-    //   大快照（5KB+）会被拆成多个 data 事件，旧写法 JSON.parse 失败后静默丢弃，
-    //   导致房主的 snapshot 永远送不到访客（访客画面不动）。这里做按帧缓冲拼包。
     socket._wsBuf = Buffer.alloc(0);
-    socket.on('data', chunk => {
-        socket._wsBuf = socket._wsBuf.length ? Buffer.concat([socket._wsBuf, chunk]) : chunk;
-        if (socket._wsBuf.length > 8 * 1024 * 1024) { try { socket.destroy(); } catch (e) {} return; }
-        while (!socket.destroyed) {
-            const buf = socket._wsBuf;
-            if (buf.length < 2) return;
-            const opcode = buf[0] & 0x0f;
-            let len = buf[1] & 0x7f, offset = 2;
-            if (len === 126) {
-                if (buf.length < 4) return;
-                len = buf.readUInt16BE(2); offset = 4;
-            } else if (len === 127) {
-                if (buf.length < 10) return;
-                len = Number(buf.readBigUInt64BE(2)); offset = 10;
-            }
-            const masked = (buf[1] & 0x80) !== 0;
-            const total = offset + (masked ? 4 : 0) + len;
-            if (buf.length < total) return;   // 帧未收全，等下一个 data
-            const frame = buf.slice(0, total);
-            socket._wsBuf = buf.slice(total);
-            handleWsFrame(socket, frame);
-            if (socket.destroyed) return;
-        }
-    });
+    socket._wsFrag = [];
+    socket.on('data', chunk => handleWsData(socket, chunk));
     socket.on('close', () => leaveRoom(socket));
     socket.on('error', () => leaveRoom(socket));
 }
@@ -389,7 +403,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/status') {
         sendJSON(res, 200, {
             ok: true, online: true, onlinePlayers: totalOnline(),
-            rooms: rooms.size, protocol: 'v1.0', build: '2026-12-05-frame-buffer',
+            rooms: rooms.size, protocol: 'v1.0', build: '2026-12-05-frame-buffer-v2',
             roomList: [...rooms.values()].map(r => ({ room: r.code, mode: r.mode, players: r.players.length, started: r.started }))
         });
         return;
